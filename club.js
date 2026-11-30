@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256 } from "./utils.js?v=20261130-3";
+import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256 } from "./utils.js?v=20261130-4";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -26,7 +26,7 @@ import {
   openLineLoginPromptModal,
   addUserClubToFirebase,
   populateCreateClubSelect
-} from "./globals.js?v=20261130-3";
+} from "./globals.js?v=20261130-4";
 
 const isTransientPlayer = (name) => {
   if (typeof window !== "undefined" && typeof window.isTransientPlayer === "function") {
@@ -2733,7 +2733,8 @@ const isTransientPlayer = (name) => {
     //   開賽前、還沒有任何比分時不提供
     // ----------------------------------------------------
     function hasScoredGame(tData) {
-      if (!tData || tData.status === "registering") return false;
+      // AI 賽評只在賽事結束後提供（鼓勵大家主動按「結束賽事」）
+      if (!tData || tData.status !== "completed") return false;
       return (tData.matches || []).some(m => m && m.completed && !m.voided && m.blueScore != null && m.redScore != null);
     }
     window.canUseAiReport = hasScoredGame;

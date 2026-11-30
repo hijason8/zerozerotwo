@@ -260,7 +260,7 @@ textarea {
 #matches-container.show-player-codes .codes-show { display: inline; }
 #matches-container.show-player-codes .codes-hide { display: none; }
 
-/* 賽事頁上方四顆按鈕（開啟操作／文字賽報／AI 賽評／賽事連結）：手機較窄時隱藏圖示，讓文字維持一行 */
+/* 賽事頁上方按鈕（開啟操作或 AI 賽評／文字賽報／賽事連結）：手機較窄時隱藏圖示，讓文字維持一行 */
 @media (max-width: 420px) {
   #live-header-actions-wrap button svg,
   #live-header-actions-wrap button i[data-lucide] {
