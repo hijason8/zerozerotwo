@@ -736,7 +736,7 @@ AI_REPORT_MAX_PER_EVENT = 10
 AI_REPORT_MIN_INTERVAL_MS = 30 * 1000
 AI_REPORT_MAX_INPUT_CHARS = 12000
 AI_REPORT_MAX_OUTPUT_CHARS = 2000
-AI_REPORT_PROMPT_VERSION = "v4"  # 改提示詞或輸出格式時加一，舊快取就不會再被拿出來
+AI_REPORT_PROMPT_VERSION = "v5"  # 改提示詞或輸出格式時加一，舊快取就不會再被拿出來
 AI_BLOWOUT_MARGIN = 7   # 分差 ≥ 7 算大比分
 AI_CLOSE_MARGIN = 2     # 分差 ≤ 2 算拉鋸戰
 
@@ -747,7 +747,7 @@ _AI_PROMPTS = {
         "第一行寫「關鍵焦點與戰術觀察」，接著 3～4 點，每點一行，以「・」開頭，格式為「・小標題：說明」，說明 1～2 句。\n"
         "寫法：\n"
         "A. 這是分析，不是比分整理。每一點要講出一個「現象」和它的「意義」（例如：為什麼贏、轉折在哪、這組搭檔互補在哪、這個人的打法特色），數字只當證據，每點最多引用 1～2 個。\n"
-        "B. 優先從【亮點候選】挑最特別、最出乎意料的現象；沒有亮點候選時，才從每位球員的統計裡找有對比、有反差的地方。\n"
+        "B. 優先從【亮點候選】挑最特別、最出乎意料的現象；沒有亮點候選時，才從每位球員的統計裡找有對比、有反差的地方。有「搭檔火花」或「對手火花」時，至少寫一點，說說這組搭檔為什麼合拍、或這組對手為什麼特別。\n"
         "C. 不需要每個人都寫到，也不要逐一介紹排名或重述每局比分；寧可少寫幾個人，也要寫出有特色的觀察。\n"
         "D. 小標題要像新聞標題，點出現象（例如「後段爆發」「默契組合」），不要只寫人名。\n"
         "規則：\n"
@@ -763,7 +763,7 @@ _AI_PROMPTS = {
         "First line: the heading \"Key Moments & Tactics\", then 3-4 points, one per line, each starting with \"• \" in the form \"• Short title: explanation\" (1-2 sentences).\n"
         "How to write:\n"
         "A. This is analysis, not a score recap. Each point names a pattern and what it means (why someone won, where the turning point was, why a pairing clicked, what stands out about a player's game). Numbers are only evidence: at most 1-2 per point.\n"
-        "B. Pick the most surprising patterns from [HIGHLIGHT CANDIDATES] first; only if there are none, look for contrasts in the player stats.\n"
+        "B. Pick the most surprising patterns from [HIGHLIGHT CANDIDATES] first; only if there are none, look for contrasts in the player stats. If there is a \"Partner chemistry\" or \"Rivalry\" candidate, include at least one point on why that pairing clicked or what made that matchup special.\n"
         "C. You do not need to mention every player, and do not walk through the standings or restate game scores. Fewer players with sharper insight is better.\n"
         "D. Titles should read like headlines naming the pattern (e.g. \"Late surge\", \"Perfect partnership\"), not just a name.\n"
         "Rules:\n"
@@ -972,10 +972,11 @@ def _ai_highlights(zh, games, players, overall, first, second, close, loss_margi
             out.append(f"輸也只差一點：{p} 的 {len(lm)} 場敗仗分差都在 {AI_CLOSE_MARGIN} 分以內" if zh
                        else f"Never far off: all {len(lm)} of {p}'s losses were by {AI_CLOSE_MARGIN} points or fewer")
 
-    # 搭檔化學效應：一起打的勝率比兩人各自跟別人搭時高很多
+    # 搭檔化學效應：一起打的勝率，比兩人各自跟別人搭的平均勝率高很多（最多列 3 組）
+    chem = []
     for key, v in pairs.items():
         g = v["w"] + v["l"]
-        if g < 2:
+        if g < 2 or v["w"] <= v["l"]:
             continue
         a, b = key.split(" × ")
         others = []
@@ -985,15 +986,36 @@ def _ai_highlights(zh, games, players, overall, first, second, close, loss_margi
                 others.append((p, ow, og - ow))
         if len(others) < 2:
             continue
-        pair_wr = v["w"] / g
-        other_wr = max(ow / (ow + ol) for _, ow, ol in others)
-        if pair_wr - other_wr >= 0.5:
-            if zh:
-                out.append(f"化學效應：{a} × {b} 同隊 {v['w']} 勝 {v['l']} 敗；分開跟別人搭時，"
-                           + "、".join(f"{p} {ow} 勝 {ol} 敗" for p, ow, ol in others))
-            else:
-                out.append(f"Chemistry: {a} × {b} went {v['w']}-{v['l']} together; with other partners "
-                           + ", ".join(f"{p} {ow}-{ol}" for p, ow, ol in others))
+        gap = v["w"] / g - sum(ow / (ow + ol) for _, ow, ol in others) / 2
+        if gap >= 0.4:
+            chem.append((gap, v["diff"], a, b, v, others))
+    chem.sort(key=lambda c: (-c[0], -c[1]))
+    for _, _, a, b, v, others in chem[:3]:
+        if zh:
+            out.append(f"搭檔火花：{a} × {b} 同隊 {v['w']} 勝 {v['l']} 敗、淨勝 {'+' if v['diff'] > 0 else ''}{v['diff']}；分開跟別人搭時，"
+                       + "、".join(f"{p} {ow} 勝 {ol} 敗" for p, ow, ol in others))
+        else:
+            out.append(f"Partner chemistry: {a} × {b} went {v['w']}-{v['l']} together ({'+' if v['diff'] > 0 else ''}{v['diff']}); with other partners "
+                       + ", ".join(f"{p} {ow}-{ol}" for p, ow, ol in others))
+
+    # 對手火花：排名較後的人，正面對決時卻不輸排名較前的人（交手 5 次以上、名次差 ≥ 2，最多列 2 組）
+    h2h = {}
+    for gid, blue, red, bs, rs in games:
+        for x in blue:
+            for y in red:
+                k = tuple(sorted((x, y)))
+                e = h2h.setdefault(k, {x: 0, y: 0})
+                e[x if bs > rs else y] += 1
+    rivals = []
+    for (x, y), e in h2h.items():
+        hi, lo = (x, y) if rank[x] < rank[y] else (y, x)
+        meet = e[hi] + e[lo]
+        if meet >= 5 and rank[lo] - rank[hi] >= 2 and e[lo] >= e[hi]:
+            rivals.append((e[lo] - e[hi], rank[lo] - rank[hi], hi, lo, e))
+    rivals.sort(key=lambda r: (-r[0], -r[1]))
+    for _, _, hi, lo, e in rivals[:2]:
+        out.append(f"對手火花：{lo}（第 {rank[lo]} 名）跟 {hi}（第 {rank[hi]} 名）交手 {e[hi] + e[lo]} 次，{lo} {e[lo]} 勝 {e[hi]} 敗" if zh
+                   else f"Rivalry: {lo} (#{rank[lo]}) faced {hi} (#{rank[hi]}) {e[hi] + e[lo]} times and went {e[lo]}-{e[hi]}")
 
     # 壓制力：大比分局 3 場以上全勝
     for gid_p in players:
