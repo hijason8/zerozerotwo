@@ -725,8 +725,12 @@ def renameClub(req: https_fn.Request) -> https_fn.Response:
 #    - 資料庫規則禁止前端讀寫 /ai_reports
 # ============================================================
 GEMINI_API_KEY = SecretParam("GEMINI_API_KEY")
-# 先用最新的 Flash；若該型號不能用（例如免費方案未開放或額度用完）再換上一代
-GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.6-flash"]
+# 先用最新的 Flash；若該型號不能用、太慢或額度用完，再換上一代
+#   timeout：最多等幾秒；thinking：思考程度（短評不需要深度思考，設 low 比較快；3.8 預設思考很久，曾超過 40 秒）
+GEMINI_MODELS = [
+    {"model": "gemini-3.8-flash", "timeout": 20, "thinking": "low"},
+    {"model": "gemini-3.6-flash", "timeout": 40, "thinking": None},
+]
 GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 AI_REPORT_MAX_PER_EVENT = 10
 AI_REPORT_MIN_INTERVAL_MS = 30 * 1000
@@ -782,25 +786,31 @@ def _call_gemini(report: str, lang: str) -> tuple:
     if not api_key:
         raise _AiUnavailable("GEMINI_API_KEY 未設定")
 
-    payload = {
-        "systemInstruction": {"parts": [{"text": _AI_PROMPTS[lang]}]},
-        "contents": [{"role": "user", "parts": [{"text": f"<report>\n{report}\n</report>"}]}],
-        "generationConfig": {"temperature": 0.7},
-    }
-    body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     last_err = ""
-    for model in GEMINI_MODELS:
+    for cfg in GEMINI_MODELS:
+        model = cfg["model"]
+        gen_config: Dict[str, Any] = {"temperature": 0.7}
+        if cfg.get("thinking"):
+            gen_config["thinkingConfig"] = {"thinkingLevel": cfg["thinking"]}
+        payload = {
+            "systemInstruction": {"parts": [{"text": _AI_PROMPTS[lang]}]},
+            "contents": [{"role": "user", "parts": [{"text": f"<report>\n{report}\n</report>"}]}],
+            "generationConfig": gen_config,
+        }
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        started = _now_ms()
         req = urllib.request.Request(
             GEMINI_ENDPOINT.format(model=model), data=body, method="POST",
             headers={"Content-Type": "application/json", "x-goog-api-key": api_key})
         try:
-            with urllib.request.urlopen(req, timeout=40) as resp:
+            with urllib.request.urlopen(req, timeout=cfg["timeout"]) as resp:
                 data = json.loads(resp.read().decode("utf-8"))
             cands = data.get("candidates") or []
             parts = ((cands[0].get("content") or {}).get("parts") or []) if cands else []
             text = "".join(p.get("text", "") for p in parts if isinstance(p, dict) and not p.get("thought"))
             text = _clean_ai_text(text)
             if text:
+                logging.info(f"[aiReportSummary] {model} 完成，耗時 {(_now_ms() - started) / 1000:.1f} 秒")
                 return text, model
             last_err = f"{model}: 空白回應 {str(data)[:200]}"
         except urllib.error.HTTPError as err:
