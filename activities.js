@@ -10,15 +10,15 @@ import {
   orderByChild,
   startAt
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, escapeJsAttr, safeSetLocal } from "./utils.js?v=20261130-5";
-import { renderTournamentCard, renderCardWithRegistration, getFinishedTime } from "./hub.js?v=20261130-5";
+import { escapeHTML, escapeJsAttr, safeSetLocal } from "./utils.js?v=20261130-6";
+import { renderTournamentCard, renderCardWithRegistration, getFinishedTime } from "./hub.js?v=20261130-6";
 
 import {
   STATE,
   t,
   navigateTo,
   enterTournament
-} from "./globals.js?v=20261130-5";
+} from "./globals.js?v=20261130-6";
 
 let activitiesSearchKeyword = "";
 
@@ -166,9 +166,10 @@ export function displayActivitiesList(list) {
   completedList.sort((x, y) => (getFinishedTime(y)?.getTime() || 0) - (getFinishedTime(x)?.getTime() || 0));
   fillSection("activities-completed-section", "activities-completed-list", "activities-completed-count", completedList);
 
-  // 沒有內容時（未登入／尚未加入社團／社團近期沒活動）：一句提示＋活躍社團
+  // 沒有內容時（未登入／尚未加入社團／關注的賽事都已完賽超過 3 天）：一句提示＋活躍社團
+  // 注意：要看「畫面上實際顯示的」三個區塊，不能看 clubGames（裡面可能只剩 3 天前完賽、不會顯示的賽事）
   const discoverSection = document.getElementById("activities-discover-section");
-  const showDiscover = clubGames.length === 0;
+  const showDiscover = liveList.length + signupList.length + completedList.length === 0;
   if (discoverSection) discoverSection.classList.toggle("hidden", !showDiscover);
   if (showDiscover) {
     const titleEl = document.getElementById("t-activities-empty-title");
