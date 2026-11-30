@@ -17,8 +17,9 @@ import {
   safeGetLocalJSON,
   sha256,
   parseTournamentDate,
-  formatTournamentDate
-} from "./utils.js?v=20261130-4";
+  formatTournamentDate,
+  extractPlayerNames
+} from "./utils.js?v=20261130-5";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -26,7 +27,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261130-4";
+} from "./scheduler.js?v=20261130-5";
 
 import {
   STATE,
@@ -39,7 +40,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261130-4";
+} from "./globals.js?v=20261130-5";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -793,7 +794,8 @@ async function joinRegistrationFromInput() {
     return;
   }
 
-  const names = raw.split(/[\n,，\s]+/).map(s => s.trim().slice(0, 10)).filter(Boolean);
+  // 與建立賽事共用同一套拆名字規則（會去掉「1.」「2、」等序號）
+  const names = extractPlayerNames(raw);
   if (input) input.value = "";
 
   for (const name of names) {

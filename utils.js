@@ -90,3 +90,40 @@ if (typeof window !== "undefined") {
   window.isTransientPlayer = isTransientPlayer;
 }
 
+/**
+ * 把一段文字拆成選手名字（建立賽事、接龍報名、社團成員共用）
+ * 支援換行／逗號／頓號分隔，會去掉「1.」「2、」這類序號；每個名字最多 10 字
+ */
+export function extractPlayerNames(rawText) {
+  if (!rawText) return [];
+  // 先把「1、」「2.」這類行首或空格後的序號換成換行，避免「1、小明 2、小華」被頓號拆錯
+  const text = rawText.replace(/(^|[\s\u3000])\d+[\.\、．]\s*/g, "\n").trim();
+  if (!text) return [];
+
+  // 1. 若含有換行、逗號、頓號、分號，優先以此為分隔符 (可保留純英文姓名中間的空格如 "Jason Chu")
+  if (/[\n\r,，、;；\t]/.test(text)) {
+    return text
+      .split(/[\n\r,，、;；\t]+/)
+      .map(s => s.replace(/^\d+[\.\、\s\-]+/, "").trim().slice(0, 10))
+      .filter(s => s.length > 0 && !/^\d+$/.test(s));
+  }
+
+  // 2. 若含有序號 (如 "1. 小明 2. 小華" 或 "1.Jason 2.Bob")
+  if (/\d+[\.\、\s\-]/.test(text)) {
+    return text
+      .split(/(?=\d+[\.\、\s\-])/)
+      .map(s => s.replace(/^\d+[\.\、\s\-]+/, "").trim().slice(0, 10))
+      .filter(s => s.length > 0);
+  }
+
+  // 3. 空格/全形空白批量分割
+  const tokens = text.split(/[\s\u3000]+/).map(s => s.trim()).filter(Boolean);
+
+  // 若恰好為 2 個純英文字詞 (如 "Jason Chu")，視為單一英文全名 (上限10字)
+  if (tokens.length === 2 && /^[A-Za-z]+$/.test(tokens[0]) && /^[A-Za-z]+$/.test(tokens[1])) {
+    return [text.slice(0, 10)];
+  }
+
+  // 否則所有空格隔開的名字皆作為批量名字處理，每位選手嚴格限制上限10字
+  return tokens.map(s => s.slice(0, 10)).filter(s => s.length > 0);
+}
