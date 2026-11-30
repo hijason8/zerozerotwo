@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256 } from "./utils.js?v=20261130-1";
+import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256 } from "./utils.js?v=20261130-2";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -26,7 +26,7 @@ import {
   openLineLoginPromptModal,
   addUserClubToFirebase,
   populateCreateClubSelect
-} from "./globals.js?v=20261130-1";
+} from "./globals.js?v=20261130-2";
 
 const isTransientPlayer = (name) => {
   if (typeof window !== "undefined" && typeof window.isTransientPlayer === "function") {
@@ -2713,11 +2713,17 @@ const isTransientPlayer = (name) => {
       return { body: report, footer: `\n${line}\nZeroZeroTwo`, tData, scoredCount, isZh };
     }
 
+    // 文字賽報：先跳出對話框顯示內容，再選擇「複製」或「關閉」
     function copyTournamentReport(tId) {
       const r = buildTournamentReport(tId);
       if (!r) return;
-      navigator.clipboard.writeText(r.body + r.footer).then(() => {
-        showToast(r.isZh ? "賽報已複製！" : "Report copied!");
+      const text = r.body + r.footer;
+      openReportModal({
+        title: t("copyReportBtn"),
+        icon: "file-text",
+        text,
+        copyText: text,
+        copiedMsg: r.isZh ? "賽報已複製！" : "Report copied!"
       });
     }
     window.copyTournamentReport = copyTournamentReport;
@@ -2733,7 +2739,6 @@ const isTransientPlayer = (name) => {
     window.canUseAiReport = hasScoredGame;
 
     let _aiReportBusy = false;
-    let _aiReportResult = null;
 
     function setAiReportButtonsBusy(busy) {
       const isZh = STATE.lang === "zh-TW";
@@ -2765,8 +2770,13 @@ const isTransientPlayer = (name) => {
         });
         const data = await res.json().catch(() => ({}));
         if (res.ok && data.ok && data.summary) {
-          _aiReportResult = { body: r.body, footer: r.footer, summary: data.summary, isZh };
-          openAiReportModal();
+          openReportModal({
+            title: t("aiReportTitle"),
+            icon: "sparkles",
+            text: data.summary,
+            copyText: `${r.body}${isZh ? "\n【AI 賽評】\n" : "\n[AI RECAP]\n"}${data.summary}\n${r.footer}`,
+            copiedMsg: isZh ? "賽報與 AI 賽評已複製！" : "Report and AI recap copied!"
+          });
         } else if (data.limited && data.error) {
           showToast(data.error);
         } else {
@@ -2787,11 +2797,19 @@ const isTransientPlayer = (name) => {
     }
     window.liveGenerateAiReport = liveGenerateAiReport;
 
-    function openAiReportModal() {
+    // 賽報對話框（文字賽報、AI 賽評共用）
+    let _reportModalState = null;
+    function openReportModal({ title, icon, text, copyText, copiedMsg }) {
       const modal = document.getElementById("modal-ai-report");
       const textEl = document.getElementById("ai-report-text");
-      if (!modal || !textEl || !_aiReportResult) return;
-      textEl.innerText = _aiReportResult.summary;
+      const titleEl = document.getElementById("ai-report-title");
+      const iconEl = document.getElementById("ai-report-icon");
+      if (!modal || !textEl) return;
+      _reportModalState = { copyText, copiedMsg };
+      if (titleEl) titleEl.innerText = title;
+      if (iconEl) iconEl.innerHTML = `<i data-lucide="${icon}" class="w-5 h-5"></i>`;
+      textEl.innerText = text;
+      textEl.scrollTop = 0;
       modal.classList.remove("hidden");
       if (window.lucide) lucide.createIcons({ root: modal });
     }
@@ -2803,11 +2821,10 @@ const isTransientPlayer = (name) => {
     window.closeAiReportModal = closeAiReportModal;
 
     function copyAiReport() {
-      if (!_aiReportResult) return;
-      const { body, footer, summary, isZh } = _aiReportResult;
-      const text = `${body}${isZh ? "\n【AI 賽評】\n" : "\n[AI RECAP]\n"}${summary}\n${footer}`;
-      navigator.clipboard.writeText(text).then(() => {
-        showToast(isZh ? "賽報與 AI 賽評已複製！" : "Report and AI recap copied!");
+      if (!_reportModalState) return;
+      const { copyText, copiedMsg } = _reportModalState;
+      navigator.clipboard.writeText(copyText).then(() => {
+        showToast(copiedMsg);
       });
     }
     window.copyAiReport = copyAiReport;

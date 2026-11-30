@@ -511,7 +511,8 @@ firebase deploy --only database
 
 格式固定，開賽前、比賽中、結束後都能複製，內容往下累加：
 `【賽事戰報】` 標題與狀態 → `【名單】` → `【對戰紀錄】`（`#局號 A & B 11:7 C & D`，未打寫 `vs`）→ `【目前排名】`／`【最終排名】` → `【榮譽榜】`。
-程式：`club.js` 的 `buildTournamentReport()` 組內容，`copyTournamentReport()` 複製。
+按下「文字賽報」會先跳出對話框顯示全文，再選「複製」或「關閉」（與 AI 賽評共用同一個對話框 `#modal-ai-report`，`openReportModal()` 切換標題、圖示、內容）。
+程式：`club.js` 的 `buildTournamentReport()` 組內容，`copyTournamentReport()` 開啟對話框。
 
 **AI 賽評**
 

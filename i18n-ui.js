@@ -4,7 +4,7 @@
  * 全面轉化為宣告式資料結構（Data-driven i18n mapping），徹底消除冗餘代碼。
  */
 
-import { STATE, t } from "./globals.js?v=20261130-1";
+import { STATE, t } from "./globals.js?v=20261130-2";
 
 const AUTO_GEN_HINT = {
   zh: { rotating: "產生「臨打」名額，成績不計入社團總戰績。",
@@ -99,7 +99,6 @@ export const I18N_TEXT_KEYS = {
   "t-btn-add-match-toolbar": "btnAddMatchToolbar",
   "text-live-copy-report": "copyReportBtn",
   "text-live-ai-report": "aiReportBtn",
-  "t-ai-report-title": "aiReportTitle",
   "t-ai-report-copy": "aiReportCopy",
   "t-ai-report-close": "aiReportClose",
   "th-rank": "thRank",

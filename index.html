@@ -154,7 +154,7 @@
   </script>
 
   <!-- Custom Stylesheet -->
-  <link rel="stylesheet" href="./styles.css?v=20261130-1" />
+  <link rel="stylesheet" href="./styles.css?v=20261130-2" />
   <!-- Tailwind CSS：預先產生好的樣式檔（設定在 tailwind.config.js，改了 class 後執行 ./build-css.sh）
        放在 styles.css 之後，維持與原本 CDN 版相同的樣式優先順序 -->
   <link rel="stylesheet" href="./tailwind.css?v=20261111-1" />
@@ -1766,7 +1766,7 @@
   </div>
 
   <!-- ==================== SHARE / QR MODAL ==================== -->
-  <!-- AI 賽評結果 -->
+  <!-- 賽報對話框：文字賽報與 AI 賽評共用（標題、圖示、內容依開啟的功能切換），附「複製」「關閉」 -->
   <div id="modal-ai-report"
     class="fixed inset-0 z-50 bg-stone-900/60 dark:bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
     <div class="glass-card rounded-2xl max-w-md w-full p-5 space-y-4 border relative">
@@ -1774,10 +1774,10 @@
         <i data-lucide="x" class="w-5 h-5"></i>
       </button>
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center shrink-0">
+        <div id="ai-report-icon" class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center shrink-0">
           <i data-lucide="sparkles" class="w-5 h-5"></i>
         </div>
-        <h3 id="t-ai-report-title" class="font-display font-bold text-base">AI 賽評</h3>
+        <h3 id="ai-report-title" class="font-display font-bold text-base">AI 賽評</h3>
       </div>
       <p id="ai-report-text" class="text-sm leading-relaxed whitespace-pre-wrap overflow-y-auto" style="max-height: 55vh;"></p>
       <div class="flex gap-2">
@@ -2221,7 +2221,7 @@
       limitToLast,
       runTransaction
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-    import { I18N } from "./i18n.js?v=20261130-1";
+    import { I18N } from "./i18n.js?v=20261130-2";
     window.I18N = I18N;
 
     function t(key) {
@@ -2243,14 +2243,14 @@
       safeGetLocalJSON,
       sha256,
       isTransientPlayer
-    } from "./utils.js?v=20261130-1";
-    import "./club.js?v=20261130-1";
-    import "./tournament-create.js?v=20261130-1";
-    import "./live.js?v=20261130-1";
-    import "./activities.js?v=20261130-1";
-    import "./hub.js?v=20261130-1";
-    import "./line.js?v=20261130-1";
-    import { applyLanguageUI } from "./i18n-ui.js?v=20261130-1";
+    } from "./utils.js?v=20261130-2";
+    import "./club.js?v=20261130-2";
+    import "./tournament-create.js?v=20261130-2";
+    import "./live.js?v=20261130-2";
+    import "./activities.js?v=20261130-2";
+    import "./hub.js?v=20261130-2";
+    import "./line.js?v=20261130-2";
+    import { applyLanguageUI } from "./i18n-ui.js?v=20261130-2";
 
     window.escapeHTML = escapeHTML;
     window.escapeHtml = escapeHTML;
