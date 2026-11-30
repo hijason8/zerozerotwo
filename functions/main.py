@@ -796,7 +796,7 @@ GEMINI_API_KEY = SecretParam("GEMINI_API_KEY")
 # 先用最新的 Flash；若該型號不能用、太慢或額度用完，再換上一代
 #   timeout：最多等幾秒；thinking：思考程度（短評不需要深度思考，設 low 比較快；3.8 預設思考很久，曾超過 40 秒）
 GEMINI_MODELS = [
-    {"model": "gemini-3.8-flash", "timeout": 30, "thinking": "minimal"},
+    {"model": "gemini-3.8-flash", "timeout": 35, "thinking": "low"}  # 3.8 不支援 minimal（會回 400）,
     {"model": "gemini-3.6-flash", "timeout": 40, "thinking": None},
 ]
 GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
