@@ -430,10 +430,29 @@ def adminTournamentAction(req: https_fn.Request) -> https_fn.Response:
     pin = (body.get("pin") or "").strip()
     new_name = (body.get("newName") or "").strip()
 
-    if action not in ("delete", "rename") or not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", tournament_id):
+    if action not in ("delete", "rename", "fix") or not re.fullmatch(r"[A-Za-z0-9_-]{1,40}", tournament_id):
         return _resp({"ok": False, "error": "參數錯誤"}, 400)
     if action == "rename" and (not new_name or len(new_name) > 100):
         return _resp({"ok": False, "error": "名稱不可空白或超過 100 字"}, 400)
+
+    # fix：移到社團（clubName，空字串＝改為臨打）＋選手改名（renames：{舊名: 新名}）
+    fix_club = body.get("clubName", None)
+    renames = body.get("renames") or {}
+    if action == "fix":
+        if fix_club is not None and (not isinstance(fix_club, str) or len(fix_club.strip()) > 40):
+            return _resp({"ok": False, "error": "社團名稱錯誤"}, 400)
+        if not isinstance(renames, dict) or len(renames) > 100:
+            return _resp({"ok": False, "error": "改名資料錯誤"}, 400)
+        clean = {}
+        for old, new in renames.items():
+            if not isinstance(old, str) or not isinstance(new, str):
+                return _resp({"ok": False, "error": "改名資料錯誤"}, 400)
+            new = new.strip()
+            if not new or len(new) > 20:
+                return _resp({"ok": False, "error": "新名字不可空白或超過 20 字"}, 400)
+            if new != old:
+                clean[old] = new
+        renames = clean
 
     if _is_rate_limited(req, "admin"):
         return _too_many_attempts()
@@ -447,6 +466,8 @@ def adminTournamentAction(req: https_fn.Request) -> https_fn.Response:
         t_ref = db.reference(f"/tournaments/{tournament_id}")
         if action == "delete":
             t_ref.delete()
+        elif action == "fix":
+            return _resp(_admin_fix_tournament(t_ref, fix_club, renames))
         else:
             if t_ref.child("id").get() is None:
                 return _resp({"ok": False, "error": "找不到此賽事"}, 404)
@@ -455,6 +476,53 @@ def adminTournamentAction(req: https_fn.Request) -> https_fn.Response:
     except Exception as err:
         logging.exception(f"[adminTournamentAction] 發生例外: {err}")
         return _resp({"ok": False, "error": "Internal Server Error"}, 500)
+
+
+def _admin_fix_tournament(t_ref, club_name, renames: dict) -> dict:
+    """管理員修正賽事：移到社團、選手改名（名單、每一局、暫停名單一次換掉）。已結束的賽事也能改。"""
+    t = t_ref.get()
+    if not isinstance(t, dict) or not t.get("id"):
+        return {"ok": False, "error": "找不到此賽事"}
+
+    updates: Dict[str, Any] = {}
+    if club_name is not None:
+        club_name = club_name.strip()
+        if club_name:
+            if db.reference(f"/clubs_metadata/{_p(_club_key(club_name))}").get() is None:
+                return {"ok": False, "error": f"找不到社團「{club_name}」"}
+            updates["isPrivate"] = False  # 社團賽事的公開與否由社團決定，「僅限連結」只用在臨打
+        if club_name != (t.get("clubName") or ""):
+            updates["clubName"] = club_name
+
+    if renames:
+        players = [p for p in (t.get("players") or []) if isinstance(p, str)]
+        missing = [o for o in renames if o not in players]
+        if missing:
+            return {"ok": False, "error": f"名單裡沒有「{missing[0]}」"}
+        new_players = [renames.get(p, p) for p in players]
+        if len(set(new_players)) != len(new_players):
+            dup = next(p for p in new_players if new_players.count(p) > 1)
+            return {"ok": False, "error": f"改名後會有兩位「{dup}」，請換一個名字"}
+
+        def swap(lst):
+            return [renames.get(x, x) if isinstance(x, str) else x for x in (lst or [])]
+
+        updates["players"] = new_players
+        if t.get("pausedPlayers"):
+            updates["pausedPlayers"] = swap(t.get("pausedPlayers"))
+        matches = t.get("matches")
+        if matches:
+            items = matches.items() if isinstance(matches, dict) else enumerate(matches)
+            for k, m in items:
+                if not isinstance(m, dict):
+                    continue
+                for field in ("blue", "red", "active", "resting"):
+                    if isinstance(m.get(field), list) and any(x in renames for x in m[field]):
+                        updates[f"matches/{k}/{field}"] = swap(m[field])
+
+    if updates:
+        t_ref.update(updates)
+    return {"ok": True, "changed": len(updates)}
 
 
 # ============================================================
