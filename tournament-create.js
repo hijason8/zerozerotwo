@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, safeSetLocal, safeGetLocalJSON, sha256 } from "./utils.js?v=20261130-4";
+import { escapeHTML, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261130-5";
 
 // 產生不重複的賽事代碼：建立前先確認代碼沒人用過，避免覆蓋既有賽事
 async function generateUniqueTournamentId() {
@@ -35,7 +35,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261130-4";
+} from "./scheduler.js?v=20261130-5";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -52,7 +52,7 @@ import {
   addMyTournamentId,
   addCreatedTournamentId,
   openClubSpace
-} from "./globals.js?v=20261130-4";
+} from "./globals.js?v=20261130-5";
 
 const AUTO_GEN_HINT = {
   zh: { rotating: "產生「臨打」名額，成績不計入社團總戰績。",
@@ -736,39 +736,6 @@ const isTransientPlayer = (name) => {
           console.error("Firebase save club members error:", e);
         }
       }
-    }
-
-    function extractPlayerNames(rawText) {
-      if (!rawText) return [];
-      const text = rawText.trim();
-      if (!text) return [];
-
-      // 1. 若含有換行、逗號、頓號、分號，優先以此為分隔符 (可保留純英文姓名中間的空格如 "Jason Chu")
-      if (/[\n\r,，、;；\t]/.test(text)) {
-        return text
-          .split(/[\n\r,，、;；\t]+/)
-          .map(s => s.replace(/^\d+[\.\、\s\-]+/, "").trim().slice(0, 10))
-          .filter(s => s.length > 0);
-      }
-
-      // 2. 若含有序號 (如 "1. 小明 2. 小華" 或 "1.Jason 2.Bob")
-      if (/\d+[\.\、\s\-]/.test(text)) {
-        return text
-          .split(/(?=\d+[\.\、\s\-])/)
-          .map(s => s.replace(/^\d+[\.\、\s\-]+/, "").trim().slice(0, 10))
-          .filter(s => s.length > 0);
-      }
-
-      // 3. 空格/全形空白批量分割
-      const tokens = text.split(/[\s\u3000]+/).map(s => s.trim()).filter(Boolean);
-
-      // 若恰好為 2 個純英文字詞 (如 "Jason Chu")，視為單一英文全名 (上限10字)
-      if (tokens.length === 2 && /^[A-Za-z]+$/.test(tokens[0]) && /^[A-Za-z]+$/.test(tokens[1])) {
-        return [text.slice(0, 10)];
-      }
-
-      // 否則所有空格隔開的名字皆作為批量名字處理，每位選手嚴格限制上限10字
-      return tokens.map(s => s.slice(0, 10)).filter(s => s.length > 0);
     }
 
     function getSelectedPlayers() {
