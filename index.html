@@ -154,7 +154,7 @@
   </script>
 
   <!-- Custom Stylesheet -->
-  <link rel="stylesheet" href="./styles.css?v=20261121-15" />
+  <link rel="stylesheet" href="./styles.css?v=20261130-4" />
   <!-- Tailwind CSS：預先產生好的樣式檔（設定在 tailwind.config.js，改了 class 後執行 ./build-css.sh）
        放在 styles.css 之後，維持與原本 CDN 版相同的樣式優先順序 -->
   <link rel="stylesheet" href="./tailwind.css?v=20261111-1" />
@@ -792,18 +792,24 @@
         <div id="live-header-actions-wrap" class="flex items-center gap-2 w-full pt-0.5">
           <!-- Mode Switch Button (Viewer vs Admin) -->
           <button onclick="toggleTournamentAdminMode()" id="btn-toggle-live-admin"
-            class="flex-1 px-3 py-2 rounded-xl card-inner border hover:border-emerald-500/50 text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-sm active:scale-95 outline-none cursor-pointer">
+            class="flex-1 min-w-0 px-2 sm:px-3 py-2 rounded-xl card-inner border hover:border-emerald-500/50 text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 transition shadow-sm active:scale-95 outline-none cursor-pointer">
             <i data-lucide="lock" class="w-3.5 h-3.5 text-amber-500" id="icon-toggle-live-admin"></i>
             <span id="text-toggle-live-admin">開啟操作</span>
           </button>
+          <!-- AI 賽評：只在賽事結束後顯示，取代「賽事已凍結」的位置（總評＋關鍵焦點與戰術觀察） -->
+          <button onclick="liveGenerateAiReport()" id="btn-live-ai-report" data-ai-report-btn
+            class="hidden flex-1 min-w-0 px-2 sm:px-3 py-2 rounded-xl card-inner border hover:border-emerald-500/50 text-xs font-bold items-center justify-center gap-1 sm:gap-1.5 transition shadow-sm active:scale-95 outline-none cursor-pointer">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-500"></i>
+            <span id="text-live-ai-report" data-ai-report-label>AI 賽評</span>
+          </button>
           <!-- 文字賽報：任何階段都可複製（報名名單／賽程表／進行中戰報／完整戰報） -->
           <button onclick="liveCopyReport()" id="btn-live-copy-report"
-            class="hidden flex-1 px-3 py-2 rounded-xl card-inner border hover:border-emerald-500/50 text-xs font-bold items-center justify-center gap-1.5 transition shadow-sm active:scale-95 outline-none cursor-pointer">
+            class="hidden flex-1 min-w-0 px-2 sm:px-3 py-2 rounded-xl card-inner border hover:border-emerald-500/50 text-xs font-bold items-center justify-center gap-1 sm:gap-1.5 transition shadow-sm active:scale-95 outline-none cursor-pointer">
             <i data-lucide="file-text" class="w-3.5 h-3.5 text-stone-500 dark:text-slate-400"></i>
             <span id="text-live-copy-report">文字賽報</span>
           </button>
           <button onclick="openShareModal()" id="t-share-btn"
-            class="flex-1 px-3 py-2 rounded-xl card-inner border hover:border-emerald-500/50 text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-sm active:scale-95 outline-none cursor-pointer">
+            class="flex-1 min-w-0 px-2 sm:px-3 py-2 rounded-xl card-inner border hover:border-emerald-500/50 text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 transition shadow-sm active:scale-95 outline-none cursor-pointer">
             <i data-lucide="share-2" class="w-3.5 h-3.5 text-emerald-500"></i>
             <span id="t-share-btn-text">賽事連結</span>
           </button>
@@ -1760,6 +1766,33 @@
   </div>
 
   <!-- ==================== SHARE / QR MODAL ==================== -->
+  <!-- 賽報對話框：文字賽報與 AI 賽評共用（標題、圖示、內容依開啟的功能切換），附「複製」「關閉」 -->
+  <div id="modal-ai-report"
+    class="fixed inset-0 z-50 bg-stone-900/60 dark:bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="glass-card rounded-2xl max-w-md w-full p-5 space-y-4 border relative">
+      <button onclick="closeAiReportModal()" class="absolute top-3.5 right-3.5 sub-text hover:text-emerald-500">
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+      <div class="flex items-center gap-3">
+        <!-- 標題與圖示由 openReportModal() 依開啟的功能填入（文字賽報／AI 賽評），這裡刻意留空 -->
+        <div id="ai-report-icon" class="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-500 flex items-center justify-center shrink-0"></div>
+        <h3 id="ai-report-title" class="font-display font-bold text-base"></h3>
+      </div>
+      <p id="ai-report-text" class="text-sm leading-relaxed whitespace-pre-wrap overflow-y-auto" style="max-height: 55vh;"></p>
+      <div class="flex gap-2">
+        <button onclick="closeAiReportModal()"
+          class="flex-1 px-4 py-2 rounded-xl card-inner border text-xs font-bold active:scale-95 transition cursor-pointer">
+          <span id="t-ai-report-close">關閉</span>
+        </button>
+        <button onclick="copyAiReport()"
+          class="flex-1 px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 text-white dark:text-slate-950 font-bold text-xs shadow-sm active:scale-95 transition inline-flex items-center justify-center gap-1.5 cursor-pointer">
+          <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+          <span id="t-ai-report-copy">複製</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <div id="modal-share"
     class="fixed inset-0 z-50 bg-stone-900/60 dark:bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
     <div class="glass-card rounded-2xl max-w-sm w-full p-5 space-y-4 border relative text-center">
@@ -2187,7 +2220,7 @@
       limitToLast,
       runTransaction
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-    import { I18N } from "./i18n.js?v=20261121-15";
+    import { I18N } from "./i18n.js?v=20261130-4";
     window.I18N = I18N;
 
     function t(key) {
@@ -2209,14 +2242,14 @@
       safeGetLocalJSON,
       sha256,
       isTransientPlayer
-    } from "./utils.js?v=20261121-15";
-    import "./club.js?v=20261121-15";
-    import "./tournament-create.js?v=20261121-15";
-    import "./live.js?v=20261121-15";
-    import "./activities.js?v=20261121-15";
-    import "./hub.js?v=20261121-15";
-    import "./line.js?v=20261121-15";
-    import { applyLanguageUI } from "./i18n-ui.js?v=20261121-15";
+    } from "./utils.js?v=20261130-4";
+    import "./club.js?v=20261130-4";
+    import "./tournament-create.js?v=20261130-4";
+    import "./live.js?v=20261130-4";
+    import "./activities.js?v=20261130-4";
+    import "./hub.js?v=20261130-4";
+    import "./line.js?v=20261130-4";
+    import { applyLanguageUI } from "./i18n-ui.js?v=20261130-4";
 
     window.escapeHTML = escapeHTML;
     window.escapeHtml = escapeHTML;

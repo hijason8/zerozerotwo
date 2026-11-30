@@ -18,7 +18,7 @@ import {
   sha256,
   parseTournamentDate,
   formatTournamentDate
-} from "./utils.js?v=20261121-15";
+} from "./utils.js?v=20261130-4";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -26,7 +26,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261121-15";
+} from "./scheduler.js?v=20261130-4";
 
 import {
   STATE,
@@ -39,7 +39,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261121-15";
+} from "./globals.js?v=20261130-4";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -430,8 +430,8 @@ function renderLiveUI(data) {
   if (adminBtn && adminText) {
     const isFrozen = isFinished && !STATE.isAdmin;
     if (isFrozen) {
-      // 所有的完賽，包含社團，包含有密碼的，完賽後都標示 賽事已凍結
-      adminBtn.className = "flex-1 px-3 py-2 rounded-xl card-inner border border-stone-200/50 dark:border-stone-800/80 text-xs font-bold flex items-center justify-center gap-1.5 transition opacity-60 text-stone-400 dark:text-stone-500 cursor-not-allowed pointer-events-none select-none";
+      // 完賽後整場鎖住：原本的「賽事已凍結」按鈕隱藏，由同位置的「AI 賽評」按鈕取代
+      adminBtn.className = "hidden";
       adminText.innerText = isZh ? "賽事已凍結" : "Frozen";
       if (adminIcon) adminIcon.setAttribute("data-lucide", "lock");
     } else if (hasAdmin) {
@@ -497,6 +497,14 @@ function renderLiveUI(data) {
   if (copyReportBtn) {
     copyReportBtn.classList.remove("hidden");
     copyReportBtn.classList.add("flex");
+  }
+
+  // AI 賽評：有比分之後才顯示（開賽前、還沒記分時隱藏）
+  const aiReportBtn = document.getElementById("btn-live-ai-report");
+  if (aiReportBtn) {
+    const canAi = typeof window.canUseAiReport === "function" && window.canUseAiReport(STATE.tournamentData);
+    aiReportBtn.classList.toggle("hidden", !canAi);
+    aiReportBtn.classList.toggle("flex", canAi);
   }
 
   // Add Match / Add Player Toolbar (visible if hasAdmin)
