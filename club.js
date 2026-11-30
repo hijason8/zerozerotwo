@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256 } from "./utils.js?v=20261121-15";
+import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256 } from "./utils.js?v=20261130-1";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -26,7 +26,7 @@ import {
   openLineLoginPromptModal,
   addUserClubToFirebase,
   populateCreateClubSelect
-} from "./globals.js?v=20261121-15";
+} from "./globals.js?v=20261130-1";
 
 const isTransientPlayer = (name) => {
   if (typeof window !== "undefined" && typeof window.isTransientPlayer === "function") {
@@ -2559,6 +2559,9 @@ const isTransientPlayer = (name) => {
               <button onclick="copyTournamentReport('${escapeJsAttr(tData.id)}')" class="px-3 py-2.5 card-inner border sub-text hover:text-blue-500 hover:border-blue-500/40 font-bold rounded-xl text-xs transition flex items-center justify-center gap-1 active:scale-95 shadow-sm" title="${t("copyReportBtn")}">
                 <i data-lucide="file-text" class="w-3.5 h-3.5 text-blue-500"></i>
               </button>
+              ${hasScoredGame(tData) ? `<button data-ai-report-btn onclick="generateAiReport('${escapeJsAttr(tData.id)}')" class="px-3 py-2.5 card-inner border sub-text hover:text-emerald-500 hover:border-emerald-500/40 font-bold rounded-xl text-xs transition flex items-center justify-center gap-1 active:scale-95 shadow-sm" title="${t("aiReportBtn")}">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-500"></i>
+              </button>` : ""}
               <button onclick="enterTournament('${escapeJsAttr(tData.id)}')" class="px-3 py-2.5 card-inner border sub-text hover:text-emerald-500 hover:border-emerald-500/40 font-bold rounded-xl text-xs transition flex items-center justify-center gap-1 active:scale-95 shadow-sm" title="${t("enterTournament")}">
                 <i data-lucide="external-link" class="w-3.5 h-3.5 text-emerald-500"></i>
               </button>
@@ -2584,7 +2587,8 @@ const isTransientPlayer = (name) => {
     }
     window.toggleHistoryTournament = toggleHistoryTournament;
 
-    function copyTournamentReport(tId) {
+    // 組出文字賽報（不含結尾的 ZeroZeroTwo 標記）；文字賽報與 AI 賽評共用
+    function buildTournamentReport(tId) {
       // 收集所有潛在資料來源，優先挑選已記錄比分最完整的那一份
       const candidates = [];
 
@@ -2606,7 +2610,7 @@ const isTransientPlayer = (name) => {
         candidates.push(cached);
       }
 
-      if (candidates.length === 0) return;
+      if (candidates.length === 0) return null;
 
       // 依照「已填入比分且已完成的局數」由多到少排序，確保抓到最新數據
       candidates.sort((a, b) => {
@@ -2615,7 +2619,7 @@ const isTransientPlayer = (name) => {
       });
 
       const tData = candidates[0];
-      if (!tData) return;
+      if (!tData) return null;
 
       const matches = tData.matches || [];
       const players = tData.players || [];
@@ -2706,13 +2710,107 @@ const isTransientPlayer = (name) => {
         report += (isZh ? "\n【榮譽榜】\n " : "\n[PODIUM]\n ") + podium + "\n";
       }
 
-      report += `\n${line}\nZeroZeroTwo`;
+      return { body: report, footer: `\n${line}\nZeroZeroTwo`, tData, scoredCount, isZh };
+    }
 
-      navigator.clipboard.writeText(report).then(() => {
-        showToast(isZh ? "賽報已複製！" : "Report copied!");
+    function copyTournamentReport(tId) {
+      const r = buildTournamentReport(tId);
+      if (!r) return;
+      navigator.clipboard.writeText(r.body + r.footer).then(() => {
+        showToast(r.isZh ? "賽報已複製！" : "Report copied!");
       });
     }
     window.copyTournamentReport = copyTournamentReport;
+
+    // ----------------------------------------------------
+    // AI 賽評：把文字賽報交給後端（Gemini）整理成 3～5 句短評
+    //   開賽前、還沒有任何比分時不提供
+    // ----------------------------------------------------
+    function hasScoredGame(tData) {
+      if (!tData || tData.status === "registering") return false;
+      return (tData.matches || []).some(m => m && m.completed && !m.voided && m.blueScore != null && m.redScore != null);
+    }
+    window.canUseAiReport = hasScoredGame;
+
+    let _aiReportBusy = false;
+    let _aiReportResult = null;
+
+    function setAiReportButtonsBusy(busy) {
+      const isZh = STATE.lang === "zh-TW";
+      document.querySelectorAll("[data-ai-report-btn]").forEach(btn => {
+        btn.disabled = busy;
+        btn.classList.toggle("opacity-60", busy);
+        btn.classList.toggle("pointer-events-none", busy);
+        const label = btn.querySelector("[data-ai-report-label]");
+        if (label) label.innerText = busy ? (isZh ? "產生中…" : "Writing…") : t("aiReportBtn");
+        if (busy) btn.setAttribute("title", isZh ? "產生中…" : "Writing…");
+        else btn.setAttribute("title", t("aiReportBtn"));
+      });
+    }
+
+    async function generateAiReport(tId) {
+      if (_aiReportBusy) return;
+      const r = buildTournamentReport(tId);
+      if (!r || !hasScoredGame(r.tData)) return;
+      const isZh = r.isZh;
+      const unavailable = isZh ? "AI 賽評暫時無法使用，請稍後再試" : "AI recap is unavailable right now. Please try again later.";
+
+      _aiReportBusy = true;
+      setAiReportButtonsBusy(true);
+      try {
+        const res = await fetch(`${FUNCTIONS_BASE_URL}/aiReportSummary`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tournamentId: r.tData.id || tId, report: r.body, lang: isZh ? "zh" : "en" })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok && data.summary) {
+          _aiReportResult = { body: r.body, footer: r.footer, summary: data.summary, isZh };
+          openAiReportModal();
+        } else if (data.limited && data.error) {
+          showToast(data.error);
+        } else {
+          showToast(unavailable);
+        }
+      } catch (e) {
+        console.warn("aiReportSummary error:", e);
+        showToast(unavailable);
+      } finally {
+        _aiReportBusy = false;
+        setAiReportButtonsBusy(false);
+      }
+    }
+    window.generateAiReport = generateAiReport;
+
+    function liveGenerateAiReport() {
+      if (STATE.currentTournamentId) generateAiReport(STATE.currentTournamentId);
+    }
+    window.liveGenerateAiReport = liveGenerateAiReport;
+
+    function openAiReportModal() {
+      const modal = document.getElementById("modal-ai-report");
+      const textEl = document.getElementById("ai-report-text");
+      if (!modal || !textEl || !_aiReportResult) return;
+      textEl.innerText = _aiReportResult.summary;
+      modal.classList.remove("hidden");
+      if (window.lucide) lucide.createIcons({ root: modal });
+    }
+
+    function closeAiReportModal() {
+      const modal = document.getElementById("modal-ai-report");
+      if (modal) modal.classList.add("hidden");
+    }
+    window.closeAiReportModal = closeAiReportModal;
+
+    function copyAiReport() {
+      if (!_aiReportResult) return;
+      const { body, footer, summary, isZh } = _aiReportResult;
+      const text = `${body}${isZh ? "\n【AI 賽評】\n" : "\n[AI RECAP]\n"}${summary}\n${footer}`;
+      navigator.clipboard.writeText(text).then(() => {
+        showToast(isZh ? "賽報與 AI 賽評已複製！" : "Report and AI recap copied!");
+      });
+    }
+    window.copyAiReport = copyAiReport;
 
     function liveCopyReport() {
       if (STATE.currentTournamentId) {

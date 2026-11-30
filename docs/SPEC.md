@@ -2,7 +2,7 @@
 
 > 這份文件記錄網站的設計、配色、元件、頁面結構、Firebase 資料格式與核心規則。
 > 新增功能或修改畫面前先看這份；改完之後，如果規則變了，也要回來更新這份。
-> 最後更新：2026-11-28
+> 最後更新：2026-11-30
 >
 > - 設計哲學與歷次決策的來龍去脈：見 `AGENTS.md`
 > - 圖文選單、分享預覽圖的設計原始檔：在 claude.ai 專案知識庫（`claude/richmenu_compact_2500x843.html`、`claude/og_image_1200x630.html`）
@@ -319,7 +319,8 @@
 ├── club_passwords/{社團key}       社團密碼雜湊（只有後端能讀寫）
 ├── club_mappings/                 舊的球員綁定資料（已停用、鎖住）
 ├── app_config/                    管理員 PIN 雜湊、LINE 機器人設定（只有後端）
-└── rate_limits/                   密碼嘗試次數紀錄（只有後端）
+├── rate_limits/                   密碼嘗試次數紀錄（只有後端）
+└── ai_reports/{賽事ID}             AI 賽評的快取與使用次數（只有後端）
 ```
 
 預設全部不能讀寫，下面列出的才開放。後端程式使用管理權限，不受規則限制。
@@ -407,6 +408,8 @@
 | `club_mappings/` | 不行 | 不行 | 已停用的球員綁定舊資料 |
 | `app_config/` | 不行 | 不行 | `master_pin_hash`、`line_bot` 憑證 |
 | `rate_limits/{類別}/{來源}` | 不行 | 不行 | 密碼錯誤次數（後端用） |
+| `ai_reports/{賽事ID}/cache/{雜湊}` | 不行 | 不行 | AI 賽評快取：`summary`、`model`、`lang`、`createdAt`。雜湊＝語言＋賽報全文的 SHA-256 前 32 碼 |
+| `ai_reports/{賽事ID}/usage` | 不行 | 不行 | `count`（已呼叫 Gemini 次數）、`lastAt`（上次時間） |
 
 ### 7.6 社團 key 的編碼（重要）
 
@@ -439,6 +442,7 @@ firebase deploy --only database
 | `adminTournamentAction` | 管理員刪除賽事、修改賽事名稱（含已結束的） | 管理員 PIN |
 | `adminUserStats` | 會員統計 | 管理員 PIN |
 | `lineWebhook` | LINE 官方帳號的訊息回覆 | 驗證 LINE 簽章 |
+| `aiReportSummary` | 用 Gemini 把文字賽報整理成 3～5 句 AI 賽評（見 9.6） | 公開；只接受已有比分的賽事；每場最多 10 次、間隔 30 秒 |
 
 雲端上另有一支舊程式 `auto_schedule_tournament`，不在目前的程式碼裡。部署時若問要不要刪除，**選 N**，確認用途前不要刪。
 
@@ -501,10 +505,28 @@ firebase deploy --only database
 | 刪除已結束的賽事 | 只有管理員 | 只有管理員 |
 | 修改社團資訊、改名 | — | 有密碼需密碼；沒密碼任何人 |
 
-### 9.6 文字賽報
+### 9.6 文字賽報與 AI 賽評
+
+**文字賽報**
 
 格式固定，開賽前、比賽中、結束後都能複製，內容往下累加：
 `【賽事戰報】` 標題與狀態 → `【名單】` → `【對戰紀錄】`（`#局號 A & B 11:7 C & D`，未打寫 `vs`）→ `【目前排名】`／`【最終排名】` → `【榮譽榜】`。
+程式：`club.js` 的 `buildTournamentReport()` 組內容，`copyTournamentReport()` 複製。
+
+**AI 賽評**
+
+- **按鈕位置：** 賽事頁上方「文字賽報」旁的「AI 賽評」，以及社團「戰績」列表每場賽事的 ✨ 圖示。
+- **何時出現：** 至少有一局記了比分之後（報名中、開打但還沒記分時隱藏）。比賽中、結束後都能用。
+- **流程：** 按下 → 按鈕顯示「產生中…」→ 網頁把完整文字賽報送到後端 `aiReportSummary` → 後端交給 Gemini 寫 3～5 句短評 → 跳出對話框顯示，附「複製」。
+- **複製內容：** 原本的文字賽報＋`【AI 賽評】`（英文 `[AI RECAP]`）段落＋結尾。
+- **語氣規則（寫在後端提示詞裡）：** 溫和友善、像體育記者、可以有一點幽默；不嘲笑、不貶低任何球友；只用賽報裡的名字與數字，不編造；比賽沒結束時不宣布冠軍；用介面的語言（中文寫繁體中文、英文寫英文）。
+- **AI 服務：** Google Gemini API 免費方案。依序嘗試 `gemini-3.8-flash` → `gemini-3.6-flash`（前者不能用時自動換後者）。型號寫在 `functions/main.py` 的 `GEMINI_MODELS`。
+- **金鑰：** Firebase Secret `GEMINI_API_KEY`，只有後端讀得到，不會出現在網頁或 Git。
+- **快取：** 同一場賽事、同一份賽報內容、同一種語言，第二次以後直接回傳存好的結果，不再呼叫 Gemini，也不算次數。賽報一有變動（例如多記一局）就會產生新的賽評。
+- **防濫用：** 每場賽事最多呼叫 Gemini 10 次、每次至少間隔 30 秒；超過時回傳「這場賽事的 AI 賽評已達上限」或「請等 N 秒後再試」。Gemini 失敗時不扣次數。
+- **失敗時：** Gemini 出錯、額度用完、金鑰沒設定，網頁一律顯示「AI 賽評暫時無法使用，請稍後再試」。
+- **注意：** Gemini 免費方案送出的內容，Google 可能用來改善產品（賽報只有暱稱與比分）。
+- **版面：** 賽事頁上方四顆按鈕在寬度 420px 以下的手機會隱藏圖示，讓中文維持一行（`styles.css`）。
 
 ### 9.7 LINE 整合
 
@@ -544,6 +566,15 @@ firebase deploy --only functions,database
 - 問「要不要刪除雲端上多出來的程式」時，一律選 **N**。
 - 看到 `Deploy complete!` 才算完成。
 - 後端或規則有改的 PR，**要先部署再合併網頁**，避免網頁呼叫還不存在的功能。
+
+**設定後端金鑰（Firebase Secret）**
+
+金鑰只在自己的電腦上用指令設定，不要貼在聊天室、程式碼或 Git 裡：
+```
+cd /Users/jasonchu/zz-deploy
+firebase functions:secrets:set GEMINI_API_KEY
+```
+畫面出現 `Enter a value for GEMINI_API_KEY` 時貼上金鑰（畫面不會顯示）按 Enter。設定或更換金鑰後，要重新部署用到它的程式（`aiReportSummary`）才會生效。
 
 **PR 流程**
 1. 每個修改開一個分支與 PR，PR 留言會出現預覽網址。

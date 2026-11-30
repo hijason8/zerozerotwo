@@ -18,7 +18,7 @@ import {
   sha256,
   parseTournamentDate,
   formatTournamentDate
-} from "./utils.js?v=20261121-15";
+} from "./utils.js?v=20261130-1";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -26,7 +26,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261121-15";
+} from "./scheduler.js?v=20261130-1";
 
 import {
   STATE,
@@ -39,7 +39,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261121-15";
+} from "./globals.js?v=20261130-1";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -497,6 +497,14 @@ function renderLiveUI(data) {
   if (copyReportBtn) {
     copyReportBtn.classList.remove("hidden");
     copyReportBtn.classList.add("flex");
+  }
+
+  // AI 賽評：有比分之後才顯示（開賽前、還沒記分時隱藏）
+  const aiReportBtn = document.getElementById("btn-live-ai-report");
+  if (aiReportBtn) {
+    const canAi = typeof window.canUseAiReport === "function" && window.canUseAiReport(STATE.tournamentData);
+    aiReportBtn.classList.toggle("hidden", !canAi);
+    aiReportBtn.classList.toggle("flex", canAi);
   }
 
   // Add Match / Add Player Toolbar (visible if hasAdmin)

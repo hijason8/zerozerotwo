@@ -28,6 +28,10 @@
         }
       }
     },
+    "ai_reports": {
+      ".read": false,
+      ".write": false
+    },
     "club_renames": {
       ".read": true,
       ".write": false
