@@ -9,7 +9,7 @@ Firebase Cloud Functions for ZeroZeroTwo (Python 2nd Gen)
 7. adminTournamentAction (HTTP REST API): 管理員刪除 / 改名賽事（已完賽賽事被資料庫鎖住，需驗證 Master PIN）
 8. updateClubMeta (HTTP REST API): 儲存社團說明 / 公開私密設定（有密碼的社團需驗證密碼）
 9. adminClubAction (HTTP REST API): 管理員社團改名 / 刪除（需驗證 Master PIN）
-10. aiReportSummary (HTTP REST API): 用 Gemini 把文字賽報整理成 3～5 句 AI 賽評（有快取與次數限制）
+10. aiReportSummary (HTTP REST API): 用 Gemini 把文字賽報與統計寫成 AI 賽評：總評＋關鍵焦點（有快取與次數限制）
 """
 
 import os

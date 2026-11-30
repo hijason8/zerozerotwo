@@ -2723,7 +2723,7 @@ const isTransientPlayer = (name) => {
     window.copyTournamentReport = copyTournamentReport;
 
     // ----------------------------------------------------
-    // AI 賽評：把文字賽報交給後端（Gemini）整理成 3～5 句短評
+    // AI 賽評：把文字賽報交給後端，後端算統計後由 Gemini 寫成總評＋關鍵焦點
     //   開賽前、還沒有任何比分時不提供
     // ----------------------------------------------------
     function hasScoredGame(tData) {

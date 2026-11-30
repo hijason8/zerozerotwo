@@ -442,7 +442,7 @@ firebase deploy --only database
 | `adminTournamentAction` | 管理員刪除賽事、修改賽事名稱（含已結束的） | 管理員 PIN |
 | `adminUserStats` | 會員統計 | 管理員 PIN |
 | `lineWebhook` | LINE 官方帳號的訊息回覆 | 驗證 LINE 簽章 |
-| `aiReportSummary` | 用 Gemini 把文字賽報整理成 3～5 句 AI 賽評（見 9.6） | 公開；只接受已有比分的賽事；每場最多 10 次、間隔 30 秒 |
+| `aiReportSummary` | 用 Gemini 把文字賽報與程式算好的統計寫成 AI 賽評（總評＋關鍵焦點，見 9.6） | 公開；只接受已有比分的賽事；每場最多 10 次、間隔 30 秒 |
 
 雲端上另有一支舊程式 `auto_schedule_tournament`，不在目前的程式碼裡。部署時若問要不要刪除，**選 N**，確認用途前不要刪。
 
