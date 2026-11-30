@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261130-6";
+import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261130-7";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -26,7 +26,7 @@ import {
   openLineLoginPromptModal,
   addUserClubToFirebase,
   populateCreateClubSelect
-} from "./globals.js?v=20261130-6";
+} from "./globals.js?v=20261130-7";
 
 const isTransientPlayer = (name) => {
   if (typeof window !== "undefined" && typeof window.isTransientPlayer === "function") {
@@ -2905,6 +2905,144 @@ const isTransientPlayer = (name) => {
     }
     window.adminTournamentAction = adminTournamentAction;
 
+    // 管理員修正賽事：移到社團、選手改名（已結束的賽事也能改，由後端驗證 Master PIN）
+    function adminOpenFixTournament(tId) {
+      const isZh = STATE.lang === "zh-TW";
+      const tData = (STATE.allTournamentsCache || []).find(x => x && x.id === tId);
+      if (!tData) return;
+      let modal = document.getElementById("modal-admin-fix");
+      if (!modal) {
+        modal = document.createElement("div");
+        modal.id = "modal-admin-fix";
+        modal.className = "fixed inset-0 z-50 bg-stone-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4";
+        modal.addEventListener("click", e => { if (e.target === modal) closeAdminFixTournament(); });
+        document.body.appendChild(modal);
+      }
+      const clubNames = Object.keys(STATE.clubsMetadataMap || {})
+        .map(k => { try { return decodeURIComponent(k); } catch (e) { return k; } })
+        .filter((c, i, arr) => c && arr.indexOf(c) === i)
+        .sort((a, b) => a.localeCompare(b, "zh-Hant"));
+      const cur = (tData.clubName || "").trim();
+      if (cur && !clubNames.includes(cur)) clubNames.unshift(cur);
+      const players = (tData.players || []).filter(p => typeof p === "string");
+      modal.dataset.tid = tId;
+      modal.innerHTML = `
+        <div class="glass-card rounded-2xl max-w-md w-full p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <h3 class="text-sm font-bold font-display">${isZh ? "修正賽事資料" : "Fix event data"}</h3>
+              <p class="text-xs sub-text truncate">${escapeHTML(tId)}｜${escapeHTML(tData.name || "")}</p>
+            </div>
+            <button type="button" onclick="closeAdminFixTournament()" class="sub-text hover:text-rose-500 text-lg leading-none">✕</button>
+          </div>
+          <div class="space-y-1.5">
+            <label class="block text-xs font-semibold">${isZh ? "所屬社團" : "Club"}</label>
+            <select id="admin-fix-club" class="w-full input-bg border rounded-xl p-2.5 text-xs sm:text-sm focus:border-emerald-500 focus:outline-none">
+              <option value="">${isZh ? "臨打（不屬於社團）" : "Drop-in (no club)"}</option>
+              ${clubNames.map(c => `<option value="${escapeHTML(c)}" ${c === cur ? "selected" : ""}>${escapeHTML(c)}</option>`).join("")}
+            </select>
+          </div>
+          <div class="space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <label class="block text-xs font-semibold">${isZh ? "選手名字（直接改右邊欄位）" : "Player names (edit on the right)"}</label>
+              <button type="button" onclick="adminFixStripNumbers()" class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 hover:underline">${isZh ? "去掉名字前的數字" : "Strip leading numbers"}</button>
+            </div>
+            <div class="space-y-1.5">
+              ${players.map(p => `
+                <div class="flex items-center gap-2">
+                  <span class="w-24 shrink-0 text-xs sub-text truncate">${escapeHTML(p)}</span>
+                  <input type="text" maxlength="20" autocomplete="off" data-old="${escapeHTML(p)}" value="${escapeHTML(p)}"
+                    class="admin-fix-name flex-1 min-w-0 input-bg border rounded-lg px-2.5 py-1.5 text-xs focus:border-emerald-500 focus:outline-none" />
+                </div>`).join("")}
+            </div>
+            <p class="text-[11px] sub-text">${isZh ? "名單、每一局、暫停名單裡的名字會一起改。" : "Names are updated in the roster, every game, and the paused list."}</p>
+          </div>
+          <div class="flex gap-2 pt-1">
+            <button type="button" onclick="closeAdminFixTournament()" class="flex-1 py-2.5 card-inner border rounded-xl text-xs font-bold active:scale-95 transition">${isZh ? "取消" : "Cancel"}</button>
+            <button type="button" id="admin-fix-save" onclick="saveAdminFixTournament()" class="flex-1 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold rounded-xl text-xs shadow-sm active:scale-95 transition">${isZh ? "儲存" : "Save"}</button>
+          </div>
+        </div>`;
+      modal.classList.remove("hidden");
+    }
+    window.adminOpenFixTournament = adminOpenFixTournament;
+
+    function closeAdminFixTournament() {
+      const modal = document.getElementById("modal-admin-fix");
+      if (modal) modal.classList.add("hidden");
+    }
+    window.closeAdminFixTournament = closeAdminFixTournament;
+
+    // 把「2Rex」「10阿達」這類被黏上的序號去掉（只填進欄位，按儲存才會送出）
+    function adminFixStripNumbers() {
+      document.querySelectorAll("#modal-admin-fix .admin-fix-name").forEach(inp => {
+        const stripped = inp.value.replace(/^\d+[\.\、\s\-]*/, "").trim();
+        if (stripped) inp.value = stripped;
+      });
+    }
+    window.adminFixStripNumbers = adminFixStripNumbers;
+
+    async function saveAdminFixTournament() {
+      const isZh = STATE.lang === "zh-TW";
+      const modal = document.getElementById("modal-admin-fix");
+      if (!modal) return;
+      const tId = modal.dataset.tid;
+      const tData = (STATE.allTournamentsCache || []).find(x => x && x.id === tId);
+      if (!tData) return;
+      const clubName = (document.getElementById("admin-fix-club")?.value || "").trim();
+      const renames = {};
+      let empty = false;
+      modal.querySelectorAll(".admin-fix-name").forEach(inp => {
+        const oldName = inp.dataset.old;
+        const newName = inp.value.trim();
+        if (!newName) empty = true;
+        else if (newName !== oldName) renames[oldName] = newName;
+      });
+      if (empty) {
+        showToast(isZh ? "名字不可空白" : "Names cannot be empty", "error");
+        return;
+      }
+      const clubChanged = clubName !== (tData.clubName || "").trim();
+      if (!clubChanged && Object.keys(renames).length === 0) {
+        closeAdminFixTournament();
+        return;
+      }
+      const lines = [];
+      if (clubChanged) lines.push(isZh ? `社團：${tData.clubName || "臨打"} → ${clubName || "臨打"}` : `Club: ${tData.clubName || "drop-in"} -> ${clubName || "drop-in"}`);
+      Object.entries(renames).forEach(([o, n]) => lines.push(`${o} → ${n}`));
+      if (!confirm((isZh ? `確定修改「${tData.name}」？\n\n` : `Update "${tData.name}"?\n\n`) + lines.join("\n"))) return;
+
+      const btn = document.getElementById("admin-fix-save");
+      if (btn) btn.disabled = true;
+      const payload = { action: "fix", tournamentId: tId, renames };
+      if (clubChanged) payload.clubName = clubName;
+      const ok = await adminTournamentAction(payload);
+      if (btn) btn.disabled = false;
+      if (!ok) return;
+
+      // 更新本機暫存，畫面馬上反映（雲端的即時監聽之後也會同步）
+      if (clubChanged) {
+        tData.clubName = clubName;
+        if (clubName) tData.isPrivate = false;
+      }
+      if (Object.keys(renames).length) {
+        const swap = arr => (arr || []).map(x => (typeof x === "string" && renames[x]) ? renames[x] : x);
+        tData.players = swap(tData.players);
+        if (tData.pausedPlayers) tData.pausedPlayers = swap(tData.pausedPlayers);
+        (tData.matches || []).forEach(m => {
+          if (!m) return;
+          ["blue", "red", "active", "resting"].forEach(f => { if (Array.isArray(m[f])) m[f] = swap(m[f]); });
+        });
+      }
+      try {
+        const cache = safeGetLocalJSON("pb_tournaments", {});
+        if (cache && cache[tId]) { cache[tId] = tData; safeSetLocal("pb_tournaments", JSON.stringify(cache)); }
+      } catch (e) { }
+      closeAdminFixTournament();
+      showToast(isZh ? "已更新賽事資料" : "Event updated", "success");
+      if (typeof renderAdminPage === "function") renderAdminPage();
+    }
+    window.saveAdminFixTournament = saveAdminFixTournament;
+
     // 管理員社團改名／刪除：雲端資料一律由後端驗證 Master PIN 後一次處理
     async function callAdminClubAction(payload) {
       if (!STATE.isAdmin || !_adminPinCred) {
@@ -3338,6 +3476,9 @@ const isTransientPlayer = (name) => {
                   </button>
                   <button onclick="adminRenameTournament('${escapeJsAttr(tData.id)}', '${escapeJsAttr(tData.name || '')}')" class="p-1.5 rounded-lg card-inner hover:bg-emerald-500/20 sub-text hover:text-emerald-500 border transition" title="${STATE.lang === 'zh-TW' ? '修改賽事名稱' : 'Rename Event'}">
                     <i data-lucide="edit-3" class="w-3 h-3"></i>
+                  </button>
+                  <button onclick="adminOpenFixTournament('${escapeJsAttr(tData.id)}')" class="p-1.5 rounded-lg card-inner hover:bg-emerald-500/20 sub-text hover:text-emerald-500 border transition" title="${STATE.lang === 'zh-TW' ? '移到社團／選手改名' : 'Move club / rename players'}">
+                    <i data-lucide="wrench" class="w-3 h-3"></i>
                   </button>
                   ${!isFinished ? `<button onclick="adminForceComplete('${escapeJsAttr(tData.id)}')" class="px-2 py-1 border border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 font-bold rounded-lg text-[11px] transition">${t("adminForceComplete")}</button>` : ''}
                   <button onclick="deleteTournament('${escapeJsAttr(tData.id)}')" class="p-1.5 rounded-lg card-inner hover:bg-rose-500/20 sub-text hover:text-rose-500 border transition">
