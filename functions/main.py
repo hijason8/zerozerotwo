@@ -728,7 +728,7 @@ GEMINI_API_KEY = SecretParam("GEMINI_API_KEY")
 # 先用最新的 Flash；若該型號不能用、太慢或額度用完，再換上一代
 #   timeout：最多等幾秒；thinking：思考程度（短評不需要深度思考，設 low 比較快；3.8 預設思考很久，曾超過 40 秒）
 GEMINI_MODELS = [
-    {"model": "gemini-3.8-flash", "timeout": 30, "thinking": "low"},
+    {"model": "gemini-3.8-flash", "timeout": 30, "thinking": "minimal"},
     {"model": "gemini-3.6-flash", "timeout": 40, "thinking": None},
 ]
 GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
@@ -736,16 +736,15 @@ AI_REPORT_MAX_PER_EVENT = 10
 AI_REPORT_MIN_INTERVAL_MS = 30 * 1000
 AI_REPORT_MAX_INPUT_CHARS = 12000
 AI_REPORT_MAX_OUTPUT_CHARS = 2000
-AI_REPORT_PROMPT_VERSION = "v2"  # 改提示詞或輸出格式時加一，舊快取就不會再被拿出來
+AI_REPORT_PROMPT_VERSION = "v3"  # 改提示詞或輸出格式時加一，舊快取就不會再被拿出來
 AI_BLOWOUT_MARGIN = 7   # 分差 ≥ 7 算大比分
 AI_CLOSE_MARGIN = 2     # 分差 ≤ 2 算拉鋸戰
 
 _AI_PROMPTS = {
     "zh": (
         "你是一位溫和友善、懂戰術的匹克球體育記者。使用者會給你兩份資料：「文字賽報」與「程式算好的統計事實」。"
-        "請用繁體中文（台灣用語）寫一篇賽評，格式如下：\n"
-        "第一段：2～3 句的總評。\n"
-        "空一行後寫「關鍵焦點與戰術觀察」，接著 3～4 點，每點一行，以「・」開頭，格式為「・小標題：說明」，說明 1～2 句。\n"
+        "請用繁體中文（台灣用語）寫一篇賽評，格式如下（不要寫開場總評，直接進重點）：\n"
+        "第一行寫「關鍵焦點與戰術觀察」，接著 3～4 點，每點一行，以「・」開頭，格式為「・小標題：說明」，說明 1～2 句。\n"
         "可以挑的角度：冠軍或領先者怎麼贏、上下半場的反轉、大比分與拉鋸戰、搭檔組合的化學效應、防守（局均失分）等。只挑統計事實裡真的有的亮點，沒有就不要寫。\n"
         "規則：\n"
         "1. 所有數字、名字、戰績都必須直接來自這兩份資料，不可自己計算、推算或編造新的數字；統計事實沒寫的就不要寫。\n"
@@ -757,9 +756,8 @@ _AI_PROMPTS = {
     ),
     "en": (
         "You are a warm, friendly pickleball sportswriter with an eye for tactics. The user gives you two inputs: the event report and statistics computed by the app. "
-        "Write in English in this format:\n"
-        "First, a 2-3 sentence overview.\n"
-        "Then a blank line, the heading \"Key Moments & Tactics\", and 3-4 points, one per line, each starting with \"• \" in the form \"• Short title: explanation\" (1-2 sentences).\n"
+        "Write in English in this format (no opening overview, go straight to the points):\n"
+        "First line: the heading \"Key Moments & Tactics\", then 3-4 points, one per line, each starting with \"• \" in the form \"• Short title: explanation\" (1-2 sentences).\n"
         "Possible angles: how the leader won, a turnaround between the first and second half, blowouts and close games, partner chemistry, defense (points allowed per game). Only use highlights that actually appear in the statistics.\n"
         "Rules:\n"
         "1. Every number, name, and record must come directly from the two inputs. Do not calculate, derive, or invent new numbers; if the statistics don't say it, leave it out.\n"
