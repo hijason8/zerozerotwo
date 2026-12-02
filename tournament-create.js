@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261203-1";
+import { escapeHTML, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261203-2";
 
 // 產生不重複的賽事代碼：建立前先確認代碼沒人用過，避免覆蓋既有賽事
 async function generateUniqueTournamentId() {
@@ -35,7 +35,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261203-1";
+} from "./scheduler.js?v=20261203-2";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -52,7 +52,7 @@ import {
   addMyTournamentId,
   addCreatedTournamentId,
   openClubSpace
-} from "./globals.js?v=20261203-1";
+} from "./globals.js?v=20261203-2";
 
 const AUTO_GEN_HINT = {
   zh: { rotating: "產生「臨打」名額，成績不計入社團總戰績。",
@@ -1384,13 +1384,9 @@ const isTransientPlayer = (name) => {
         }
         STATE.activeTournamentAdmin = tournamentId;
 
-        // 重置表單並依情境跳轉至相應大廳
+        // 重置表單並直接進入賽事頁（計分板），與接龍報名一致
         resetCreateForm();
-        if (clubName) {
-          openClubSpace(clubName);
-        } else {
-          navigateTo("hub");
-        }
+        loadLiveTournament(tournamentId, true, false);
         // 建好後直接跳出「賽事連結」，方便馬上貼到 LINE 群組
         setTimeout(() => { if (typeof window.openShareModal === "function") window.openShareModal(tournamentId, name); }, 500);
 
