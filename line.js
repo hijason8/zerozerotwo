@@ -8,7 +8,7 @@ import {
   get,
   update
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML } from "./utils.js?v=20261130-7";
+import { escapeHTML } from "./utils.js?v=20261203-1";
 
 import {
   STATE,
@@ -16,7 +16,7 @@ import {
   showToast,
   navigateTo,
   renderLiveUI
-} from "./globals.js?v=20261130-7";
+} from "./globals.js?v=20261203-1";
 
 const LIFF_ID = (typeof window !== "undefined" && window.LIFF_ID) || "2012043789-KvKpHLCt";
 const LIFF_URL = (typeof window !== "undefined" && window.LIFF_URL) || "https://liff.line.me/2012043789-KvKpHLCt";
@@ -681,13 +681,19 @@ export function getTournamentShareUrl(tId) {
   return `${LIFF_URL}?t=${tId}`;
 }
 
-export function openShareModal() {
+// tId／name 可指定（建立賽事後還沒進入賽事頁時用）；不指定就用目前所在的賽事
+export function openShareModal(tId, name) {
   const modal = document.getElementById("modal-share");
   if (!modal) return;
   const urlInput = document.getElementById("share-url-input");
   const qrImg = document.getElementById("share-qr-img");
   const STATE = window.STATE || {};
-  const tId = STATE.currentTournamentId;
+  if (typeof tId !== "string" || !tId) {
+    tId = STATE.currentTournamentId;
+    name = "";
+  }
+  modal.dataset.tid = tId || "";
+  modal.dataset.name = name || "";
 
   const shareUrl = getTournamentShareUrl(tId);
   if (urlInput) urlInput.value = shareUrl;
@@ -706,10 +712,11 @@ export function closeShareModal() {
 export async function shareToLine() {
   const STATE = window.STATE || {};
   const tData = STATE.tournamentData;
-  const tId = STATE.currentTournamentId || (tData ? tData.id : null);
+  const modal = document.getElementById("modal-share");
+  const tId = (modal && modal.dataset.tid) || STATE.currentTournamentId || (tData ? tData.id : null);
   if (!tId) return;
 
-  const title = (tData && tData.name) ? tData.name : ((tData && tData.title) ? tData.title : "匹克球排賽");
+  const title = (modal && modal.dataset.name) || ((tData && tData.id === tId && tData.name) ? tData.name : ((tData && tData.title) ? tData.title : "匹克球排賽"));
   const liffUrl = `${LIFF_URL}?t=${tId}`;
   const isZh = (STATE.lang === "zh-TW");
   const shareText = isZh
@@ -739,7 +746,8 @@ export async function shareToLine() {
 
 export function copyShareUrl() {
   const STATE = window.STATE || {};
-  const shareUrl = getTournamentShareUrl(STATE.currentTournamentId);
+  const modal = document.getElementById("modal-share");
+  const shareUrl = getTournamentShareUrl((modal && modal.dataset.tid) || STATE.currentTournamentId);
   const urlInput = document.getElementById("share-url-input");
   if (urlInput) urlInput.value = shareUrl;
 
