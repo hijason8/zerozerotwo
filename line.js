@@ -8,7 +8,7 @@ import {
   get,
   update
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML } from "./utils.js?v=20261203-7";
+import { escapeHTML } from "./utils.js?v=20261203-8";
 
 import {
   STATE,
@@ -16,7 +16,7 @@ import {
   showToast,
   navigateTo,
   renderLiveUI
-} from "./globals.js?v=20261203-7";
+} from "./globals.js?v=20261203-8";
 
 const LIFF_ID = (typeof window !== "undefined" && window.LIFF_ID) || "2012043789-KvKpHLCt";
 const LIFF_URL = (typeof window !== "undefined" && window.LIFF_URL) || "https://liff.line.me/2012043789-KvKpHLCt";
@@ -737,10 +737,9 @@ export async function shareToLine() {
 
   if (window.liff && liff.isApiAvailable && liff.isApiAvailable("shareTargetPicker")) {
     try {
-      // 分成兩則：文字一則、網址單獨一則。LINE 只有在「訊息只有網址」時才顯示大張預覽圖
+      // 一則訊息就好：實測 LINE 不論訊息裡有沒有文字，都顯示小張正方形預覽（拆兩則沒有差別）
       const res = await liff.shareTargetPicker([
-        { type: "text", text: share.head },
-        { type: "text", text: share.url }
+        { type: "text", text: share.full }
       ]);
       if (res) {
         showToast(t("liffSharedToast"), "success");
