@@ -8,7 +8,7 @@ import {
   get,
   update
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML } from "./utils.js?v=20261130-7";
+import { escapeHTML } from "./utils.js?v=20261203-5";
 
 import {
   STATE,
@@ -16,7 +16,7 @@ import {
   showToast,
   navigateTo,
   renderLiveUI
-} from "./globals.js?v=20261130-7";
+} from "./globals.js?v=20261203-5";
 
 const LIFF_ID = (typeof window !== "undefined" && window.LIFF_ID) || "2012043789-KvKpHLCt";
 const LIFF_URL = (typeof window !== "undefined" && window.LIFF_URL) || "https://liff.line.me/2012043789-KvKpHLCt";
@@ -681,13 +681,19 @@ export function getTournamentShareUrl(tId) {
   return `${LIFF_URL}?t=${tId}`;
 }
 
-export function openShareModal() {
+// tId／name 可指定（建立賽事後還沒進入賽事頁時用）；不指定就用目前所在的賽事
+export function openShareModal(tId, name) {
   const modal = document.getElementById("modal-share");
   if (!modal) return;
   const urlInput = document.getElementById("share-url-input");
   const qrImg = document.getElementById("share-qr-img");
   const STATE = window.STATE || {};
-  const tId = STATE.currentTournamentId;
+  if (typeof tId !== "string" || !tId) {
+    tId = STATE.currentTournamentId;
+    name = "";
+  }
+  modal.dataset.tid = tId || "";
+  modal.dataset.name = name || "";
 
   const shareUrl = getTournamentShareUrl(tId);
   if (urlInput) urlInput.value = shareUrl;
@@ -703,18 +709,32 @@ export function closeShareModal() {
   if (modal) modal.classList.add("hidden");
 }
 
-export async function shareToLine() {
+// 分享／複製用的訊息：賽事名稱＋人數＋連結（建立後還沒進賽事頁時，從暫存找資料）
+function buildShareText() {
   const STATE = window.STATE || {};
-  const tData = STATE.tournamentData;
-  const tId = STATE.currentTournamentId || (tData ? tData.id : null);
-  if (!tId) return;
-
-  const title = (tData && tData.name) ? tData.name : ((tData && tData.title) ? tData.title : "匹克球排賽");
-  const liffUrl = `${LIFF_URL}?t=${tId}`;
+  const modal = document.getElementById("modal-share");
+  const cur = STATE.tournamentData;
+  const tId = (modal && modal.dataset.tid) || STATE.currentTournamentId || (cur ? cur.id : null);
+  if (!tId) return null;
+  let tData = (cur && cur.id === tId) ? cur : (STATE.allTournamentsCache || []).find(x => x && x.id === tId);
+  if (!tData) {
+    try { tData = (JSON.parse(localStorage.getItem("pb_tournaments") || "{}") || {})[tId]; } catch (e) { tData = null; }
+  }
+  const title = (modal && modal.dataset.name) || (tData && tData.name) || "ZeroZeroTwo";
+  const count = (tData && Array.isArray(tData.players)) ? tData.players.length : 0;
+  const url = getTournamentShareUrl(tId);
   const isZh = (STATE.lang === "zh-TW");
-  const shareText = isZh
-    ? `🏓 匹克球【${title}】大廳已開啟！\n立即點擊報名/觀戰：\n${liffUrl}`
-    : `🏓 Pickleball [${title}] Lobby is open!\nJoin / Watch now:\n${liffUrl}`;
+  const countLine = isZh
+    ? (count > 0 ? `目前 ${count} 人` : "開放報名中")
+    : (count > 0 ? `${count} players` : "Open for sign-ups");
+  return isZh
+    ? `🔴 ${title}\n${countLine}\n點連結報名／看即時比分：\n${url}`
+    : `🔴 ${title}\n${countLine}\nJoin / watch live:\n${url}`;
+}
+
+export async function shareToLine() {
+  const shareText = buildShareText();
+  if (!shareText) return;
 
   if (window.liff && liff.isApiAvailable && liff.isApiAvailable("shareTargetPicker")) {
     try {
@@ -739,12 +759,15 @@ export async function shareToLine() {
 
 export function copyShareUrl() {
   const STATE = window.STATE || {};
-  const shareUrl = getTournamentShareUrl(STATE.currentTournamentId);
+  const modal = document.getElementById("modal-share");
+  const shareUrl = getTournamentShareUrl((modal && modal.dataset.tid) || STATE.currentTournamentId);
   const urlInput = document.getElementById("share-url-input");
   if (urlInput) urlInput.value = shareUrl;
+  // 複製整段訊息（名稱＋人數＋連結），貼到群組一眼就知道是哪一場
+  const shareText = buildShareText() || shareUrl;
 
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(shareUrl).then(() => {
+    navigator.clipboard.writeText(shareText).then(() => {
       showToast(t("copiedLinkToast"), "success");
     }).catch(() => {
       if (urlInput) {
