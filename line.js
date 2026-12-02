@@ -8,7 +8,7 @@ import {
   get,
   update
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML } from "./utils.js?v=20261203-6";
+import { escapeHTML } from "./utils.js?v=20261203-7";
 
 import {
   STATE,
@@ -16,7 +16,7 @@ import {
   showToast,
   navigateTo,
   renderLiveUI
-} from "./globals.js?v=20261203-6";
+} from "./globals.js?v=20261203-7";
 
 const LIFF_ID = (typeof window !== "undefined" && window.LIFF_ID) || "2012043789-KvKpHLCt";
 const LIFF_URL = (typeof window !== "undefined" && window.LIFF_URL) || "https://liff.line.me/2012043789-KvKpHLCt";
@@ -725,11 +725,9 @@ function buildShareText() {
   const url = getTournamentShareUrl(tId);
   const isZh = (STATE.lang === "zh-TW");
   const countLine = isZh
-    ? (count > 0 ? `目前 ${count} 人` : "開放報名中")
+    ? (count > 0 ? `參與 ${count} 人` : "開放報名中")
     : (count > 0 ? `${count} players` : "Open for sign-ups");
-  const head = isZh
-    ? `🔴 ${title}\n${countLine}\n點連結報名／看即時比分：`
-    : `🔴 ${title}\n${countLine}\nJoin / watch live:`;
+  const head = `🔴 ${title}\n${countLine}`;
   return { head, url, full: `${head}\n${url}` };
 }
 
