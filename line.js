@@ -8,7 +8,7 @@ import {
   get,
   update
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML } from "./utils.js?v=20261203-5";
+import { escapeHTML } from "./utils.js?v=20261203-7";
 
 import {
   STATE,
@@ -16,7 +16,7 @@ import {
   showToast,
   navigateTo,
   renderLiveUI
-} from "./globals.js?v=20261203-5";
+} from "./globals.js?v=20261203-7";
 
 const LIFF_ID = (typeof window !== "undefined" && window.LIFF_ID) || "2012043789-KvKpHLCt";
 const LIFF_URL = (typeof window !== "undefined" && window.LIFF_URL) || "https://liff.line.me/2012043789-KvKpHLCt";
@@ -725,24 +725,22 @@ function buildShareText() {
   const url = getTournamentShareUrl(tId);
   const isZh = (STATE.lang === "zh-TW");
   const countLine = isZh
-    ? (count > 0 ? `目前 ${count} 人` : "開放報名中")
+    ? (count > 0 ? `參與 ${count} 人` : "開放報名中")
     : (count > 0 ? `${count} players` : "Open for sign-ups");
-  return isZh
-    ? `🔴 ${title}\n${countLine}\n點連結報名／看即時比分：\n${url}`
-    : `🔴 ${title}\n${countLine}\nJoin / watch live:\n${url}`;
+  const head = `🔴 ${title}\n${countLine}`;
+  return { head, url, full: `${head}\n${url}` };
 }
 
 export async function shareToLine() {
-  const shareText = buildShareText();
-  if (!shareText) return;
+  const share = buildShareText();
+  if (!share) return;
 
   if (window.liff && liff.isApiAvailable && liff.isApiAvailable("shareTargetPicker")) {
     try {
+      // 分成兩則：文字一則、網址單獨一則。LINE 只有在「訊息只有網址」時才顯示大張預覽圖
       const res = await liff.shareTargetPicker([
-        {
-          type: "text",
-          text: shareText
-        }
+        { type: "text", text: share.head },
+        { type: "text", text: share.url }
       ]);
       if (res) {
         showToast(t("liffSharedToast"), "success");
@@ -753,7 +751,7 @@ export async function shareToLine() {
     }
   }
 
-  const lineShareUrl = `https://line.me/R/msg/text/?${encodeURIComponent(shareText)}`;
+  const lineShareUrl = `https://line.me/R/msg/text/?${encodeURIComponent(share.full)}`;
   window.open(lineShareUrl, "_blank");
 }
 
@@ -763,11 +761,9 @@ export function copyShareUrl() {
   const shareUrl = getTournamentShareUrl((modal && modal.dataset.tid) || STATE.currentTournamentId);
   const urlInput = document.getElementById("share-url-input");
   if (urlInput) urlInput.value = shareUrl;
-  // 複製整段訊息（名稱＋人數＋連結），貼到群組一眼就知道是哪一場
-  const shareText = buildShareText() || shareUrl;
-
+  // 只複製網址（跟框裡看到的一致；單獨貼網址時 LINE 會顯示大張預覽圖）
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(shareText).then(() => {
+    navigator.clipboard.writeText(shareUrl).then(() => {
       showToast(t("copiedLinkToast"), "success");
     }).catch(() => {
       if (urlInput) {
