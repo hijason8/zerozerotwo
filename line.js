@@ -8,7 +8,7 @@ import {
   get,
   update
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML } from "./utils.js?v=20261203-8";
+import { escapeHTML } from "./utils.js?v=20261203-9";
 
 import {
   STATE,
@@ -16,7 +16,7 @@ import {
   showToast,
   navigateTo,
   renderLiveUI
-} from "./globals.js?v=20261203-8";
+} from "./globals.js?v=20261203-9";
 
 const LIFF_ID = (typeof window !== "undefined" && window.LIFF_ID) || "2012043789-KvKpHLCt";
 const LIFF_URL = (typeof window !== "undefined" && window.LIFF_URL) || "https://liff.line.me/2012043789-KvKpHLCt";
@@ -709,7 +709,7 @@ export function closeShareModal() {
   if (modal) modal.classList.add("hidden");
 }
 
-// 分享／複製用的訊息：賽事名稱＋人數＋連結（建立後還沒進賽事頁時，從暫存找資料）
+// 分享用的訊息：🔴 賽事名稱＋連結（建立後還沒進賽事頁時，從暫存找資料）
 function buildShareText() {
   const STATE = window.STATE || {};
   const modal = document.getElementById("modal-share");
@@ -721,13 +721,8 @@ function buildShareText() {
     try { tData = (JSON.parse(localStorage.getItem("pb_tournaments") || "{}") || {})[tId]; } catch (e) { tData = null; }
   }
   const title = (modal && modal.dataset.name) || (tData && tData.name) || "ZeroZeroTwo";
-  const count = (tData && Array.isArray(tData.players)) ? tData.players.length : 0;
   const url = getTournamentShareUrl(tId);
-  const isZh = (STATE.lang === "zh-TW");
-  const countLine = isZh
-    ? (count > 0 ? `參與 ${count} 人` : "開放報名中")
-    : (count > 0 ? `${count} players` : "Open for sign-ups");
-  const head = `🔴 ${title}\n${countLine}`;
+  const head = `🔴 ${title}`;
   return { head, url, full: `${head}\n${url}` };
 }
 
