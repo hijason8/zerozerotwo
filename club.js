@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261204-3";
+import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261204-4";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -26,7 +26,7 @@ import {
   openLineLoginPromptModal,
   addUserClubToFirebase,
   populateCreateClubSelect
-} from "./globals.js?v=20261204-3";
+} from "./globals.js?v=20261204-4";
 
 const isTransientPlayer = (name) => {
   if (typeof window !== "undefined" && typeof window.isTransientPlayer === "function") {
@@ -2559,7 +2559,7 @@ const isTransientPlayer = (name) => {
               <button onclick="copyTournamentReport('${escapeJsAttr(tData.id)}')" class="px-3 py-2.5 card-inner border sub-text hover:text-blue-500 hover:border-blue-500/40 font-bold rounded-xl text-xs transition flex items-center justify-center gap-1 active:scale-95 shadow-sm" title="${t("copyReportBtn")}">
                 <i data-lucide="file-text" class="w-3.5 h-3.5 text-blue-500"></i>
               </button>
-              ${hasScoredGame(tData) ? `<button data-ai-report-btn onclick="generateAiReport('${escapeJsAttr(tData.id)}')" class="px-3 py-2.5 card-inner border sub-text hover:text-emerald-500 hover:border-emerald-500/40 font-bold rounded-xl text-xs transition flex items-center justify-center gap-1 active:scale-95 shadow-sm" title="${t("aiReportBtn")}">
+              ${(AI_REPORT_ENABLED && hasScoredGame(tData)) ? `<button data-ai-report-btn onclick="generateAiReport('${escapeJsAttr(tData.id)}')" class="px-3 py-2.5 card-inner border sub-text hover:text-emerald-500 hover:border-emerald-500/40 font-bold rounded-xl text-xs transition flex items-center justify-center gap-1 active:scale-95 shadow-sm" title="${t("aiReportBtn")}">
                 <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-500"></i>
               </button>` : ""}
               <button onclick="enterTournament('${escapeJsAttr(tData.id)}')" class="px-3 py-2.5 card-inner border sub-text hover:text-emerald-500 hover:border-emerald-500/40 font-bold rounded-xl text-xs transition flex items-center justify-center gap-1 active:scale-95 shadow-sm" title="${t("enterTournament")}">
@@ -2754,6 +2754,9 @@ const isTransientPlayer = (name) => {
         else btn.setAttribute("title", t("aiReportBtn"));
       });
     }
+
+    // AI 賽評暫停：Gemini 免費版常無法使用、體驗不好；網頁入口全部隱藏，後端與程式保留，要恢復時改成 true
+    const AI_REPORT_ENABLED = false;
 
     async function generateAiReport(tId) {
       if (_aiReportBusy) return;
