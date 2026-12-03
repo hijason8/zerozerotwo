@@ -152,7 +152,7 @@
 | 素材 | 尺寸 | 位置 |
 |---|---|---|
 | App 圖示 | 192×192、512×512 | `icon-192.png`、`icon-512.png`、`apple-touch-icon.png`、`icon.svg` |
-| 分享預覽圖（LINE／iMessage 連結卡片） | 1200×630 | `og-image.png`；換圖時把 `index.html` 裡 `og-image.png?v=` 的數字加一 |
+| 分享預覽圖（LINE／iMessage 連結卡片） | 1200×630 | `og-image.png`；**所有內容要放在正中間 630×630 的正方形內**（LINE 會裁成正方形小圖）；圖上只放獎盃與 ZeroZeroTwo，不放中文標語。卡片標題 `og:title` 只寫「ZeroZeroTwo」，刻意不寫 description，卡片不顯示說明文字；換圖時把 `index.html` 裡 `og-image.png?v=` 的數字加一 |
 | LINE 圖文選單 | 2500×843（左大右小兩格） | 原始檔在專案知識庫 |
 | 品牌字 | 「ZeroZero」黑＋「Two」綠 | |
 | LINE 官方帳號大頭貼、封面圖 | 640×640、2500×843、1040×350 | `design/` 資料夾（含設計原始檔 `banner_*.html`） |
@@ -230,7 +230,7 @@
 - 從 LINE 打開時網址會是 `https://liff.line.me/2012043789-KvKpHLCt?t=…`，LINE 會轉成 `liff.state` 參數，程式會自動換回正常網址。
 - 換頁時自動捲到最上方。
 
-**建立完成後：** 接龍報名進入接龍大廳，直接開打進入計分板；兩者都會自動跳出「賽事連結」對話框（`openShareModal(賽事ID, 名稱)`），方便馬上貼到 LINE 群組。「傳送至 LINE」送出兩則訊息：第一則 `🔴 賽事名稱`（不用【】括號，LINE 裡會讓排版歪斜）、`參與 N 人`（0 人時寫「開放報名中」）；第二則只有連結。分成兩則是因為 LINE 只有在訊息只有網址時才顯示大張預覽圖（`og-image.png`）。「複製」只複製網址（`line.js` 的 `buildShareText()`）。
+**建立完成後：** 接龍報名進入接龍大廳，直接開打進入計分板；兩者都會自動跳出「賽事連結」對話框（`openShareModal(賽事ID, 名稱)`），方便馬上貼到 LINE 群組。「傳送至 LINE」送出一則訊息：`🔴 賽事名稱`（不用【】括號，LINE 裡會讓排版歪斜）、`參與 N 人`（0 人時寫「開放報名中」）、連結。實測 LINE 的連結預覽一律是小張、從預覽圖正中間裁成正方形，拆成兩則也一樣，所以不拆。「複製」只複製網址（`line.js` 的 `buildShareText()`）。
 
 ### 建立賽事表單的欄位順序
 
