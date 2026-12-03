@@ -19,7 +19,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261204-9";
+} from "./utils.js?v=20261204-10";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -27,7 +27,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261204-9";
+} from "./scheduler.js?v=20261204-10";
 
 import {
   STATE,
@@ -40,7 +40,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261204-9";
+} from "./globals.js?v=20261204-10";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -900,7 +900,17 @@ async function openDuprExport() {
   }
   const ids = {};
   names.forEach(n => { const k = duprKey(n); ids[n] = eventIds[k] || clubIds[k] || ""; });
-  _duprState = { tId: tData.id, games, names, ids };
+  // DUPR 上傳設定（只在這個視窗裡調整，不影響建立賽事與比賽流程）
+  let d0 = new Date(tData.completedAt || tData.startedAt || tData.createdAt || Date.now());
+  if (isNaN(d0.getTime()) || d0.getTime() > Date.now()) d0 = new Date();
+  const ymd = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
+  const settings = {
+    date: ymd(d0),
+    scoreType: (tData.scoringType && tData.scoringType !== "rally") ? "SIDEOUT" : "RALLY",
+    event: (tData.name || "").trim() || "ZeroZeroTwo",
+    location: club
+  };
+  _duprState = { tId: tData.id, games, names, ids, settings, today: ymd(new Date()) };
 
   let modal = document.getElementById("modal-dupr-export");
   if (!modal) {
@@ -919,6 +929,23 @@ async function openDuprExport() {
           <p class="text-[11px] sub-text">${isZh ? "填好每位選手的 DUPR 號碼，核對後下載。" : "Enter each player's DUPR ID, check, then download."}</p>
         </div>
         <button type="button" onclick="closeDuprExport()" class="sub-text hover:text-rose-500 text-lg leading-none">✕</button>
+      </div>
+      <div class="space-y-1.5">
+        <div class="text-xs font-bold">${isZh ? "上傳設定" : "Upload settings"}</div>
+        ${(() => {
+          const st = _duprState.settings;
+          const row = (label, html) => `<div class="flex items-center gap-2"><span class="w-24 shrink-0 text-xs">${label}</span>${html}</div>`;
+          const cls = "flex-1 min-w-0 input-bg border rounded-lg px-2.5 py-1.5 text-xs focus:border-emerald-500 focus:outline-none";
+          return [
+            row(isZh ? "比賽日期" : "Date", `<input type="date" id="dupr-set-date" value="${st.date}" max="${_duprState.today}" onchange="onDuprSettingInput()" class="${cls}" />`),
+            row(isZh ? "計分方式" : "Scoring", `<select id="dupr-set-score" onchange="onDuprSettingInput()" class="${cls}">
+              <option value="RALLY" ${st.scoreType === "RALLY" ? "selected" : ""}>${isZh ? "落地得分（Rally）" : "Rally"}</option>
+              <option value="SIDEOUT" ${st.scoreType === "SIDEOUT" ? "selected" : ""}>${isZh ? "傳統發球得分（Side-out）" : "Side-out"}</option>
+            </select>`),
+            row(isZh ? "活動名稱" : "Event", `<input type="text" id="dupr-set-event" maxlength="100" value="${escapeHTML(st.event)}" oninput="onDuprSettingInput()" class="${cls}" />`),
+            row(isZh ? "地點" : "Location", `<input type="text" id="dupr-set-location" maxlength="100" value="${escapeHTML(st.location)}" placeholder="${isZh ? "選填，例如球館名稱" : "Optional"}" oninput="onDuprSettingInput()" class="${cls}" />`)
+          ].join("");
+        })()}
       </div>
       <div class="space-y-1.5">
         <div class="text-xs font-bold">${isZh ? "選手 DUPR 號碼" : "Player DUPR IDs"}</div>
@@ -959,6 +986,22 @@ function onDuprIdInput(el) {
 }
 window.onDuprIdInput = onDuprIdInput;
 
+function onDuprSettingInput() {
+  if (!_duprState) return;
+  const st = _duprState.settings;
+  const v = id => (document.getElementById(id)?.value || "").trim();
+  st.date = v("dupr-set-date");
+  st.scoreType = v("dupr-set-score") === "SIDEOUT" ? "SIDEOUT" : "RALLY";
+  st.event = v("dupr-set-event");
+  st.location = v("dupr-set-location");
+  const dEl = document.getElementById("dupr-set-date");
+  const badDate = !/^\d{4}-\d{2}-\d{2}$/.test(st.date) || st.date > _duprState.today;
+  if (dEl) dEl.classList.toggle("border-rose-500", badDate);
+  const eEl = document.getElementById("dupr-set-event");
+  if (eEl) eEl.classList.toggle("border-rose-500", !st.event);
+}
+window.onDuprSettingInput = onDuprSettingInput;
+
 function renderDuprGames() {
   if (!_duprState) return;
   const isZh = STATE.lang === "zh-TW";
@@ -990,7 +1033,15 @@ async function downloadDuprCsv() {
   const tData = STATE.tournamentData;
   if (!tData || !_duprState || _duprState.tId !== tData.id) return;
   const isZh = STATE.lang === "zh-TW";
-  const { games, ids, names } = _duprState;
+  const { games, ids, names, settings } = _duprState;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(settings.date) || settings.date > _duprState.today) {
+    showToast(isZh ? "比賽日期不對（不能是未來的日期）" : "Invalid date (cannot be in the future)", "warning");
+    return;
+  }
+  if (!settings.event) {
+    showToast(isZh ? "請填活動名稱" : "Please enter an event name", "warning");
+    return;
+  }
   const invalid = names.filter(n => ids[n] && !isValidDuprId(ids[n]));
   if (invalid.length) {
     showToast((isZh ? "號碼要 6 碼英數，請修正：" : "IDs must be 6 letters/digits: ") + invalid.join(isZh ? "、" : ", "), "warning");
@@ -1022,23 +1073,21 @@ async function downloadDuprCsv() {
   if (skipped > 0 && !confirm(isZh
     ? `有 ${skipped} 局不符合 DUPR 規定，不會放進檔案（畫面上標紅的局）。\n確定只下載可上傳的 ${ok.length} 局嗎？`
     : `${skipped} games don't meet DUPR rules and will be left out.\nDownload the ${ok.length} valid games?`)) return;
-  let d = new Date(tData.completedAt || tData.startedAt || tData.createdAt || Date.now());
-  if (isNaN(d.getTime()) || d.getTime() > Date.now()) d = new Date();
-  const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const date = settings.date;
   const q = v => {
     // 去掉開頭的 = + - @，避免被試算表當成公式
     const s = String(v == null ? "" : v).replace(/^[=+\-@\s]+/, "");
     return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
-  // 依 DUPR「Import Matches」CSV 範本（27 欄）；ExternalId、第 2～5 局留空；location 填社團名稱（臨打留空）
+  // 依 DUPR「Import Matches」CSV 範本（27 欄）；ExternalId、第 2～5 局留空；日期、計分方式、名稱、地點來自視窗裡的上傳設定
   const header = ["matchType", "event", "date",
     "playerA1", "playerA1DuprId", "playerA1ExternalId", "playerA2", "playerA2DuprId", "playerA2ExternalId",
     "playerB1", "playerB1DuprId", "playerB1ExternalId", "playerB2", "playerB2DuprId", "playerB2ExternalId",
     "teamAGame1", "teamBGame1", "teamAGame2", "teamBGame2", "teamAGame3", "teamBGame3",
     "teamAGame4", "teamBGame4", "teamAGame5", "teamBGame5", "location", "scoreType"];
-  const scoreType = (tData.scoringType && tData.scoringType !== "rally") ? "SIDEOUT" : "RALLY";
-  const eventName = (tData.name || "").trim() || "ZeroZeroTwo";
-  const location = (tData.clubName || "").trim();
+  const scoreType = settings.scoreType;
+  const eventName = settings.event;
+  const location = settings.location;
   const rows = ok.map(g => {
     const p = (arr, i) => arr[i] ? [arr[i], ids[arr[i]], ""] : ["", "", ""];
     return [g.blue.length === 2 ? "D" : "S", eventName, date,
