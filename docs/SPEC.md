@@ -556,7 +556,7 @@ firebase deploy --only database
 - **防冒用：** `dupr_bindings/{DUPR 號碼} = LINE ID`，一個號碼只能綁一個 LINE（規則只允許新增或刪除、不能覆蓋；網頁只刪自己的舊綁定）；手動填的號碼若已綁定 LINE 帳號則擋下。同一場號碼與名稱都不可重複。
 - **資料：** `tournaments/{id}/dupr/{名字key}` = `{ name, id, via: "line"|"manual", uid? }`；名字 key 為 `encodeURIComponent` 後把 `.` 換成 `%2E`。取消報名時一併刪除。
 - **標示：** 接龍大廳標題與賽事卡片顯示 `DUPR 賽` 標籤；分享訊息為「🔴 DUPR｜賽事名稱」。
-- **完賽匯出：** 結束後賽事頁上方多一個「DUPR」按鈕 → 核對視窗（選手與號碼、LINE／手動、每局比分；缺號碼、平手、人數不對、勝方未滿 6 分（DUPR 規定至少一方要到 6 分才計入）的局標紅不上傳。DUPR 對人數、局數、時間沒有限制，所以建立時不加限制）→ 下載 CSV（BOM UTF-8）。**欄位是初版**，拿到 DUPR 官方範本後要調整。
+- **完賽匯出：** 結束後賽事頁上方多一個「DUPR」按鈕 → 核對視窗（選手與號碼、LINE／手動、每局比分；缺號碼、平手、人數不對、勝方未滿 6 分（DUPR 規定至少一方要到 6 分才計入）的局標紅不上傳。DUPR 對人數、局數、時間沒有限制，所以建立時不加限制）→ 下載 CSV（UTF-8、不加 BOM）。欄位依 DUPR「Import Matches」範本 27 欄：`matchType`（D／S）、`event`、`date`（yyyy-MM-dd）、四位選手各三欄（名稱、DuprId、ExternalId 留空）、`teamAGame1`～`teamBGame5`（只填第 1 局）、`location`（留空）、`scoreType`（RALLY／SIDEOUT）。欄位來源是第三方工具附的範本，**`scoreType` 的 RALLY 寫法與 location 是否必填，待用 DUPR 官方範本或實際上傳確認**。
 - **開賽：** DUPR 接龍不提供「自由模式」按鈕，只用排好賽程的方式開賽；開賽後的排賽、記分與一般賽事完全相同。
 - **文字賽報：** 與一般賽事格式統一，不另外加 DUPR 內容、不列出 DUPR 號碼。（人數上限為系統預設 100 時不顯示，所有賽事皆同。）
 

@@ -19,7 +19,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261203-16";
+} from "./utils.js?v=20261203-17";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -27,7 +27,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261203-16";
+} from "./scheduler.js?v=20261203-17";
 
 import {
   STATE,
@@ -40,7 +40,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261203-16";
+} from "./globals.js?v=20261203-17";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -1120,7 +1120,7 @@ function openDuprExport() {
           ${g.problem ? `<div class="text-[11px]">${isZh ? "不會上傳" : "Skipped"}：${escapeHTML(g.problem)}</div>` : ""}
         </div>`).join("")}
       </div>
-      <p class="text-[11px] sub-text">${isZh ? "由 DUPR 社團負責人到 DUPR 後台上傳；選手需是該社團成員或受邀選手。初版格式，正式欄位待依 DUPR 官方範本調整。" : "A DUPR club organizer uploads this file. Players must be club members or invited. Draft format; columns will follow DUPR's official template."}</p>
+      <p class="text-[11px] sub-text">${isZh ? "由 DUPR 社團負責人到 DUPR 後台「Import Matches via CSV」上傳；選手需是該社團成員或受邀選手。" : "A DUPR club organizer uploads this file via "Import Matches via CSV". Players must be club members or invited."}</p>
       <button type="button" onclick="downloadDuprCsv()" ${ok.length ? "" : "disabled"} class="w-full py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold rounded-xl text-xs shadow-sm active:scale-95 transition ${ok.length ? "" : "opacity-50"}">${isZh ? "下載 CSV" : "Download CSV"}</button>
     </div>`;
   modal.classList.remove("hidden");
@@ -1133,15 +1133,25 @@ function downloadDuprCsv() {
   const games = duprGames(tData).filter(g => !g.problem);
   const d = new Date(tData.completedAt || tData.startedAt || tData.createdAt || Date.now());
   const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  const q = v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`;
-  const header = ["matchType", "scoreType", "event", "date", "playerA1", "playerA1DuprId", "playerA2", "playerA2DuprId", "playerB1", "playerB1DuprId", "playerB2", "playerB2DuprId", "teamAGame1", "teamBGame1"];
+  const q = v => {
+    const t = String(v == null ? "" : v);
+    return /[",\r\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+  };
+  // 依 DUPR「Import Matches」CSV 範本（27 欄）；ExternalId、第 2～5 局、location 留空
+  const header = ["matchType", "event", "date",
+    "playerA1", "playerA1DuprId", "playerA1ExternalId", "playerA2", "playerA2DuprId", "playerA2ExternalId",
+    "playerB1", "playerB1DuprId", "playerB1ExternalId", "playerB2", "playerB2DuprId", "playerB2ExternalId",
+    "teamAGame1", "teamBGame1", "teamAGame2", "teamBGame2", "teamAGame3", "teamBGame3",
+    "teamAGame4", "teamBGame4", "teamAGame5", "teamBGame5", "location", "scoreType"];
+  const scoreType = (tData.scoringType && tData.scoringType !== "rally") ? "SIDEOUT" : "RALLY";
   const rows = games.map(g => {
-    const doubles = g.blue.length === 2;
-    const p = (arr, i) => arr[i] ? [arr[i], g.map[arr[i]].id] : ["", ""];
-    return [doubles ? "D" : "S", (tData.scoringType === "rally" || !tData.scoringType) ? "RALLY" : "SIDEOUT", tData.name || "", date,
-      ...p(g.blue, 0), ...p(g.blue, 1), ...p(g.red, 0), ...p(g.red, 1), g.bs, g.rs].map(q).join(",");
+    const p = (arr, i) => arr[i] ? [arr[i], g.map[arr[i]].id, ""] : ["", "", ""];
+    return [g.blue.length === 2 ? "D" : "S", tData.name || "", date,
+      ...p(g.blue, 0), ...p(g.blue, 1), ...p(g.red, 0), ...p(g.red, 1),
+      g.bs, g.rs, "", "", "", "", "", "", "", "", "", scoreType].map(q).join(",");
   });
-  const csv = "﻿" + [header.map(q).join(","), ...rows].join("\r\n");
+  // 不加 BOM：DUPR 讀檔時第一欄名稱要剛好是 matchType
+  const csv = [header.join(","), ...rows].join("\r\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
