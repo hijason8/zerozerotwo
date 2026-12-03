@@ -19,7 +19,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261203-14";
+} from "./utils.js?v=20261203-15";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -27,7 +27,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261203-14";
+} from "./scheduler.js?v=20261203-15";
 
 import {
   STATE,
@@ -40,7 +40,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261203-14";
+} from "./globals.js?v=20261203-15";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -1169,7 +1169,9 @@ function renderLobbySchedulePlans(tData) {
   const n = players.length;
 
   // 自由模式 / 練球 按鈕狀態控制 (只要有 1 人以上簽到隨時可開練)
-  if (practiceBtn) {
+  // DUPR 接龍不提供自由模式（只用排好賽程的方式開賽）
+  if (practiceBtn) practiceBtn.classList.toggle("hidden", !!tData.isDupr);
+  if (practiceBtn && !tData.isDupr) {
     if (n >= 1) {
       practiceBtn.disabled = false;
       practiceBtn.classList.remove("opacity-50", "cursor-not-allowed");
