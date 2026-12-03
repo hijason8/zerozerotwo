@@ -128,7 +128,7 @@
       "$club_key": {
         "$name_key": {
           ".write": true,
-          ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{4,12}$/)"
+          ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{6}$/)"
         }
       }
     },
@@ -137,7 +137,7 @@
       "$tid": {
         "$name_key": {
           ".write": true,
-          ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{4,12}$/)"
+          ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{6}$/)"
         }
       }
     }
