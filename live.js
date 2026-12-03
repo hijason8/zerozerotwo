@@ -19,7 +19,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261204-2";
+} from "./utils.js?v=20261204-3";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -27,7 +27,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261204-2";
+} from "./scheduler.js?v=20261204-3";
 
 import {
   STATE,
@@ -40,7 +40,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261204-2";
+} from "./globals.js?v=20261204-3";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -503,7 +503,8 @@ function renderLiveUI(data) {
   // AI 賽評：有比分之後才顯示（開賽前、還沒記分時隱藏）
   const aiReportBtn = document.getElementById("btn-live-ai-report");
   if (aiReportBtn) {
-    const canAi = typeof window.canUseAiReport === "function" && window.canUseAiReport(STATE.tournamentData);
+    // AI 賽評按鈕暫時從賽事頁拿掉（Gemini 免費版常無法使用），位置讓給 DUPR 匯出
+    const canAi = false;
     aiReportBtn.classList.toggle("hidden", !canAi);
     aiReportBtn.classList.toggle("flex", canAi);
   }
