@@ -152,7 +152,7 @@
 | 素材 | 尺寸 | 位置 |
 |---|---|---|
 | App 圖示 | 192×192、512×512 | `icon-192.png`、`icon-512.png`、`apple-touch-icon.png`、`icon.svg` |
-| 分享預覽圖（LINE／iMessage 連結卡片） | 1200×630 | `og-image.png`；**所有內容要放在正中間 630×630 的正方形內**（LINE 會裁成正方形小圖）；圖上只放獎盃與 ZeroZeroTwo，不放中文標語。卡片標題 `og:title` 只寫「ZeroZeroTwo」，刻意不寫 description，卡片不顯示說明文字；換圖時把 `index.html` 裡 `og-image.png?v=` 的數字加一 |
+| 分享預覽圖（LINE／iMessage 連結卡片） | 1200×630 | `og-image.png`；**所有內容要放在正中間 630×630 的正方形內**（LINE 會裁成正方形小圖）；圖上只放獎盃與 ZeroZeroTwo，不放中文標語。卡片標題 `og:title` 只寫「ZeroZeroTwo」，說明 `og:description` 固定寫「zztwo.com」（不能留空，留空時 LINE 會自己抓網頁內文）。小卡片時獎盃要夠大：目前獎盃方塊 250px、文字 86px；換圖時把 `index.html` 裡 `og-image.png?v=` 的數字加一 |
 | LINE 圖文選單 | 2500×843（左大右小兩格） | 原始檔在專案知識庫 |
 | 品牌字 | 「ZeroZero」黑＋「Two」綠 | |
 | LINE 官方帳號大頭貼、封面圖 | 640×640、2500×843、1040×350 | `design/` 資料夾（含設計原始檔 `banner_*.html`） |
