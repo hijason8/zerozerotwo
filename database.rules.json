@@ -132,7 +132,7 @@
     "dupr_bindings": {
       ".read": true,
       "$dupr_id": {
-        ".write": "!data.exists()",
+        ".write": "!data.exists() || !newData.exists()",
         ".validate": "newData.isString() && newData.val().length <= 100 && $dupr_id.matches(/^[A-Z0-9]{4,12}$/)"
       }
     }

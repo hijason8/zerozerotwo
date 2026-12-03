@@ -19,7 +19,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261203-10";
+} from "./utils.js?v=20261203-11";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -27,7 +27,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261203-10";
+} from "./scheduler.js?v=20261203-11";
 
 import {
   STATE,
@@ -40,7 +40,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261203-10";
+} from "./globals.js?v=20261203-11";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -874,59 +874,81 @@ function renderDuprSignup(tData, el) {
   const isZh = STATE.lang === "zh-TW";
   const mine = myDuprEntry(tData);
   const club = (tData.duprClubUrl || "").trim();
-  const showForm = !!STATE.duprFirstTimeOpen && !mine;
-  const defaultName = (STATE.myDupr && STATE.myDupr.name) || (STATE.lineProfile && STATE.lineProfile.displayName) || "";
+  const loggedIn = !!STATE.lineUserId;
+
+  // 重畫前先記住輸入中的內容與游標位置（雲端同步時會重畫，不能把正在打的字洗掉）
+  const keep = {};
+  ["dupr-line-name", "dupr-line-id", "dupr-manual-name", "dupr-manual-id"].forEach(id => {
+    const e = document.getElementById(id);
+    if (e) keep[id] = e.value;
+  });
+  const focusedId = document.activeElement && document.activeElement.id;
+
+  // 已綁過號碼的 LINE 帳號：預先填入上次的名稱與號碼（仍可修改，用來更正輸入錯的號碼）
+  if (loggedIn && (!STATE.myDupr || STATE.myDupr.uid !== STATE.lineUserId) && !STATE.duprLoading) {
+    STATE.duprLoading = true;
+    loadMyDupr().then(() => {
+      STATE.duprLoading = false;
+      if (STATE.tournamentData && STATE.tournamentData.id === tData.id && STATE.tournamentData.status === "registering") {
+        renderDuprSignup(STATE.tournamentData, el);
+      }
+    });
+  }
+  const my = (loggedIn && STATE.myDupr && STATE.myDupr.uid === STATE.lineUserId) ? STATE.myDupr : null;
+  const lineName = (keep["dupr-line-name"] != null) ? keep["dupr-line-name"]
+    : ((my && my.name) || (STATE.lineProfile && STATE.lineProfile.displayName) || "").slice(0, 10);
+  const lineId = (keep["dupr-line-id"] != null) ? keep["dupr-line-id"] : ((my && my.id) || "");
+
   const clubRow = club ? `
       <a href="${escapeHTML(club)}" target="_blank" rel="noopener"
         class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl card-inner border hover:border-blue-500/30 text-xs font-bold text-blue-600 transition active:scale-95">
         <i data-lucide="external-link" class="w-3.5 h-3.5"></i> ${isZh ? "加入 DUPR 社團" : "Join DUPR club"}
       </a>` : "";
-  el.innerHTML = `
-    <div class="space-y-3">
-      <div class="text-[11px] sub-text flex items-center gap-2 flex-wrap">
-        <span>${isZh ? "這場成績會送進 DUPR，報名前請先加入 DUPR 社團。" : "Results go to DUPR. Please join the DUPR club before signing up."}</span>
-        ${clubRow}
-      </div>
+  const field = (label, id, value, extra) => `
+          <div class="flex items-center gap-2">
+            <span class="w-16 shrink-0 text-xs font-semibold">${label}</span>
+            <input type="text" id="${id}" value="${escapeHTML(value || "")}" autocomplete="off" ${extra}
+              class="flex-1 min-w-0 input-bg border rounded-lg px-2.5 py-2 text-xs focus:border-emerald-500 focus:outline-none" />
+          </div>`;
+  const nameLabel = isZh ? "名稱" : "Name";
+  const idLabel = isZh ? "DUPR 號碼" : "DUPR ID";
+  const idAttrs = `maxlength="12" autocapitalize="characters" style="text-transform:uppercase;font-family:ui-monospace,monospace"`;
 
-      <div class="space-y-1.5">
-        <div class="text-xs font-bold">${isZh ? "LINE 報名" : "Sign up with LINE"}</div>
-        ${mine ? `
+  let lineBlock;
+  if (mine) {
+    lineBlock = `
           <div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs">
             <span class="font-bold text-emerald-700 dark:text-emerald-400">${isZh ? "已報名" : "Signed up"}：${escapeHTML(mine.name)}</span>
             <button type="button" onclick="unregisterPlayerFromTournament('${escapeJsAttr(mine.name)}')" class="font-bold sub-text hover:text-rose-500">${isZh ? "取消報名" : "Cancel"}</button>
-          </div>` : showForm ? `
+          </div>`;
+  } else if (!loggedIn) {
+    lineBlock = `
+          <button type="button" onclick="duprLineLogin()" class="w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold rounded-xl text-sm shadow-sm active:scale-95 transition flex items-center justify-center gap-1.5">
+            <i data-lucide="user-plus" class="w-4 h-4"></i> ${isZh ? "LINE 登入報名" : "Sign up with LINE"}
+          </button>`;
+  } else {
+    lineBlock = `
           <div class="space-y-2 p-3 rounded-xl card-inner border">
-            <div class="flex items-center gap-2">
-              <span class="w-16 shrink-0 text-xs font-semibold">${isZh ? "名稱" : "Name"}</span>
-              <input type="text" id="dupr-line-name" maxlength="10" autocomplete="off" value="${escapeHTML(defaultName.slice(0, 10))}"
-                class="flex-1 min-w-0 input-bg border rounded-lg px-2.5 py-2 text-xs focus:border-emerald-500 focus:outline-none" />
-            </div>
-            <div class="flex items-center gap-2">
-              <span class="w-16 shrink-0 text-xs font-semibold">${isZh ? "DUPR 號碼" : "DUPR ID"}</span>
-              <input type="text" id="dupr-line-id" maxlength="12" autocomplete="off" autocapitalize="characters"
-                class="flex-1 min-w-0 input-bg border rounded-lg px-2.5 py-2 text-xs font-mono uppercase focus:border-emerald-500 focus:outline-none" />
-            </div>
-            <p class="text-[11px] sub-text">${isZh ? "DUPR 號碼在 DUPR App 的個人頁；只要填這一次。" : "Your DUPR ID is on your DUPR app profile. You only enter it once."}</p>
-            <button type="button" onclick="duprSaveFirstTime()" class="w-full py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold rounded-xl text-xs shadow-sm active:scale-95 transition">${isZh ? "確定報名" : "Sign up"}</button>
-          </div>` : `
-          <button type="button" onclick="duprLineSignup()" class="w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold rounded-xl text-sm shadow-sm active:scale-95 transition flex items-center justify-center gap-1.5">
-            <i data-lucide="user-plus" class="w-4 h-4"></i> ${isZh ? "為自己 +1" : "+1 for me"}
-          </button>`}
-      </div>
+            ${field(nameLabel, "dupr-line-name", lineName, 'maxlength="10"')}
+            ${field(idLabel, "dupr-line-id", lineId, idAttrs)}
+            <button type="button" onclick="duprLineSubmit()" class="w-full py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold rounded-xl text-xs shadow-sm active:scale-95 transition flex items-center justify-center gap-1.5">
+              <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> ${isZh ? "為自己 +1" : "+1 for me"}
+            </button>
+          </div>`;
+  }
 
+  el.innerHTML = `
+    <div class="space-y-3">
+      ${clubRow ? `<div>${clubRow}</div>` : ""}
+      <div class="space-y-1.5">
+        <div class="text-xs font-bold">${isZh ? "LINE 報名" : "Sign up with LINE"}</div>
+        ${lineBlock}
+      </div>
       <div class="space-y-1.5">
         <div class="text-xs font-bold">${isZh ? "手動報名" : "Manual sign-up"}</div>
         <div class="space-y-2 p-3 rounded-xl card-inner border">
-          <div class="flex items-center gap-2">
-            <span class="w-16 shrink-0 text-xs font-semibold">${isZh ? "名稱" : "Name"}</span>
-            <input type="text" id="dupr-manual-name" maxlength="10" autocomplete="off"
-              class="flex-1 min-w-0 input-bg border rounded-lg px-2.5 py-2 text-xs focus:border-emerald-500 focus:outline-none" />
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="w-16 shrink-0 text-xs font-semibold">${isZh ? "DUPR 號碼" : "DUPR ID"}</span>
-            <input type="text" id="dupr-manual-id" maxlength="12" autocomplete="off" autocapitalize="characters"
-              class="flex-1 min-w-0 input-bg border rounded-lg px-2.5 py-2 text-xs font-mono uppercase focus:border-emerald-500 focus:outline-none" />
-          </div>
+          ${field(nameLabel, "dupr-manual-name", keep["dupr-manual-name"], 'maxlength="10"')}
+          ${field(idLabel, "dupr-manual-id", keep["dupr-manual-id"], idAttrs)}
           <div class="flex justify-end">
             <button type="button" onclick="duprManualSignup()" class="px-4 py-2 card-inner border rounded-xl text-xs font-bold hover:border-emerald-500/50 active:scale-95 transition">${isZh ? "報名" : "Sign up"}</button>
           </div>
@@ -934,6 +956,11 @@ function renderDuprSignup(tData, el) {
       </div>
     </div>`;
   lucide.createIcons({ root: el });
+  if (focusedId && document.getElementById(focusedId)) {
+    const f = document.getElementById(focusedId);
+    f.focus();
+    try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) { }
+  }
 }
 
 // 同一場裡，號碼不可重複；名字已被別的號碼用掉也不行
@@ -959,50 +986,41 @@ async function duprRegister(tData, name, id, via) {
   return true;
 }
 
-async function duprLineSignup() {
+function duprLineLogin() {
+  showToast(STATE.lang === "zh-TW" ? "請先用 LINE 登入" : "Please log in with LINE first", "info");
+  if (typeof window.handleLineLoginClick === "function") window.handleLineLoginClick();
+}
+window.duprLineLogin = duprLineLogin;
+
+// LINE 報名：名稱與號碼預先填入上次的資料，可修改（號碼改了會換綁定）
+async function duprLineSubmit() {
   const tData = STATE.tournamentData;
   if (!tData) return;
   const isZh = STATE.lang === "zh-TW";
-  if (!STATE.lineUserId) {
-    showToast(isZh ? "請先用 LINE 登入" : "Please log in with LINE first", "info");
-    if (typeof window.handleLineLoginClick === "function") window.handleLineLoginClick();
-    return;
-  }
-  const me = await loadMyDupr();
-  if (!me || !me.id) {
-    STATE.duprFirstTimeOpen = true;
-    renderLiveUI(tData);
-    setTimeout(() => document.getElementById("dupr-line-id")?.focus(), 50);
-    return;
-  }
-  const name = (me.name || (STATE.lineProfile && STATE.lineProfile.displayName) || "").trim().slice(0, 10);
-  if (!name) { STATE.duprFirstTimeOpen = true; renderLiveUI(tData); return; }
-  const conflict = duprConflictInEvent(tData, name, me.id);
-  if (conflict) { showToast(conflict, "warning"); return; }
-  await duprRegister(tData, name, me.id, "line");
-}
-window.duprLineSignup = duprLineSignup;
-
-async function duprSaveFirstTime() {
-  const tData = STATE.tournamentData;
-  if (!tData || !STATE.lineUserId) return;
-  const isZh = STATE.lang === "zh-TW";
+  if (!STATE.lineUserId) { duprLineLogin(); return; }
   const name = (document.getElementById("dupr-line-name")?.value || "").trim().slice(0, 10);
   const id = normalizeDuprId(document.getElementById("dupr-line-id")?.value);
   if (!name) { showToast(isZh ? "請輸入名稱" : "Please enter a name", "warning"); return; }
-  if (!isValidDuprId(id)) { showToast(isZh ? "DUPR 號碼格式不對（英文字母與數字）" : "Invalid DUPR ID", "warning"); return; }
+  if (!isValidDuprId(id)) { showToast(isZh ? "請輸入正確的 DUPR 號碼（英文字母與數字）" : "Please enter a valid DUPR ID", "warning"); return; }
   const conflict = duprConflictInEvent(tData, name, id);
   if (conflict) { showToast(conflict, "warning"); return; }
+  const prev = (STATE.myDupr && STATE.myDupr.uid === STATE.lineUserId) ? STATE.myDupr : { id: "", name: "" };
   if (STATE.db) {
     try {
-      const bindRef = ref(STATE.db, `dupr_bindings/${id}`);
-      const owner = (await get(bindRef)).val();
+      const owner = (await get(ref(STATE.db, `dupr_bindings/${id}`))).val();
       if (owner && owner !== STATE.lineUserId) {
         showToast(isZh ? "這個 DUPR 號碼已經綁定在其他 LINE 帳號" : "This DUPR ID is linked to another LINE account", "error");
         return;
       }
-      if (!owner) await set(bindRef, STATE.lineUserId);
-      await update(ref(STATE.db, `users/${STATE.lineUserId}`), { duprId: id, duprName: name });
+      if (!owner) await set(ref(STATE.db, `dupr_bindings/${id}`), STATE.lineUserId);
+      // 改了號碼：放掉舊號碼的綁定（只放自己的），讓真正的主人之後可以綁
+      if (prev.id && prev.id !== id) {
+        const oldOwner = (await get(ref(STATE.db, `dupr_bindings/${prev.id}`))).val();
+        if (oldOwner === STATE.lineUserId) await remove(ref(STATE.db, `dupr_bindings/${prev.id}`));
+      }
+      if (prev.id !== id || prev.name !== name) {
+        await update(ref(STATE.db, `users/${STATE.lineUserId}`), { duprId: id, duprName: name });
+      }
     } catch (e) {
       console.error("DUPR 綁定失敗:", e);
       showToast(isZh ? "儲存 DUPR 號碼失敗，請稍後再試" : "Could not save DUPR ID", "error");
@@ -1010,10 +1028,9 @@ async function duprSaveFirstTime() {
     }
   }
   STATE.myDupr = { uid: STATE.lineUserId, id, name };
-  STATE.duprFirstTimeOpen = false;
   await duprRegister(tData, name, id, "line");
 }
-window.duprSaveFirstTime = duprSaveFirstTime;
+window.duprLineSubmit = duprLineSubmit;
 
 async function duprManualSignup() {
   const tData = STATE.tournamentData;

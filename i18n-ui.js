@@ -4,7 +4,7 @@
  * 全面轉化為宣告式資料結構（Data-driven i18n mapping），徹底消除冗餘代碼。
  */
 
-import { STATE, t } from "./globals.js?v=20261203-10";
+import { STATE, t } from "./globals.js?v=20261203-11";
 
 const AUTO_GEN_HINT = {
   zh: { rotating: "產生「臨打」名額，成績不計入社團總戰績。",
@@ -254,8 +254,8 @@ export const I18N_CUSTOM_TEXTS = {
     "DUPR sign-up:"
   ],
   "t-reg-hint-desc": [
-    "報名需本人 LINE 登入並填 DUPR 號碼（沒有 LINE 可手動報名），完賽後可匯出 DUPR 上傳檔。賽事模式待開賽時確認。",
-    "Players sign up themselves with LINE and their DUPR ID (manual sign-up for those without LINE). Export a DUPR upload file after the event. Pick the mode when you start."
+    "報名需要持有 DUPR 號碼，開賽前務必確認",
+    "A DUPR ID is required to sign up. Please confirm before starting."
   ],
   "t-label-dupr-club": [
     "DUPR 社團連結（選填）",
