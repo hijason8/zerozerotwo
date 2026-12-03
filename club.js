@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261203-15";
+import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261203-16";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -26,7 +26,7 @@ import {
   openLineLoginPromptModal,
   addUserClubToFirebase,
   populateCreateClubSelect
-} from "./globals.js?v=20261203-15";
+} from "./globals.js?v=20261203-16";
 
 const isTransientPlayer = (name) => {
   if (typeof window !== "undefined" && typeof window.isTransientPlayer === "function") {
@@ -2661,9 +2661,7 @@ const isTransientPlayer = (name) => {
       const line = "-".repeat(34);
 
       // 標頭
-      report += tData.isDupr
-        ? (isZh ? `【DUPR 賽事戰報】${tData.name}\n` : `[DUPR EVENT REPORT] ${tData.name}\n`)
-        : (isZh ? `【賽事戰報】${tData.name}\n` : `[EVENT REPORT] ${tData.name}\n`);
+      report += isZh ? `【賽事戰報】${tData.name}\n` : `[EVENT REPORT] ${tData.name}\n`;
       let info = isZh ? `日期：${dateStr}` : `Date: ${dateStr}`;
       if (tData.clubName && tData.clubName.trim()) info += isZh ? `｜社團：${tData.clubName.trim()}` : ` | Club: ${tData.clubName.trim()}`;
       if (!isRegistering) info += isZh ? `｜賽制：${modeStr}` : ` | Format: ${modeStr}`;
@@ -2678,11 +2676,6 @@ const isTransientPlayer = (name) => {
 
       // 名單
       report += (isZh ? "【名單】" : "[PLAYERS] ") + players.join(isZh ? "、" : ", ") + "\n";
-      if (isRegistering && tData.isDupr) {
-        report += isZh
-          ? "\n報名需要持有 DUPR 號碼，請點連結報名。\n成績不會自動送進 DUPR，賽後由社團負責人上傳最終成績。\n"
-          : "\nA DUPR ID is required; sign up via the link.\nResults are not sent to DUPR automatically; the club organizer uploads the final results afterwards.\n";
-      }
 
       // 對戰紀錄
       if (!isRegistering && matches.length > 0) {
