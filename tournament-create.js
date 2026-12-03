@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261203-9";
+import { escapeHTML, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261203-10";
 
 // 產生不重複的賽事代碼：建立前先確認代碼沒人用過，避免覆蓋既有賽事
 async function generateUniqueTournamentId() {
@@ -35,7 +35,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261203-9";
+} from "./scheduler.js?v=20261203-10";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -52,7 +52,7 @@ import {
   addMyTournamentId,
   addCreatedTournamentId,
   openClubSpace
-} from "./globals.js?v=20261203-9";
+} from "./globals.js?v=20261203-10";
 
 const AUTO_GEN_HINT = {
   zh: { rotating: "產生「臨打」名額，成績不計入社團總戰績。",
@@ -88,6 +88,8 @@ const isTransientPlayer = (name) => {
       const inactiveCls = "mode-btn-inactive py-3 px-3 sm:px-4 rounded-2xl border-2 text-xs font-bold transition flex items-center justify-start hover-lift active:scale-95 shadow-sm";
 
       const maxPlayersWrap = document.getElementById("wrap-create-max-players");
+      const duprClubWrap = document.getElementById("wrap-create-dupr-club");
+      if (duprClubWrap) duprClubWrap.classList.toggle("hidden", entryType !== "registration");
 
       if (entryType === "registration") {
         if (btnReg) {
@@ -1271,7 +1273,13 @@ const isTransientPlayer = (name) => {
             matches: [],
             status: "registering",
             entryMode: "registration",
-            maxPlayers: maxPlayers
+            maxPlayers: maxPlayers,
+            // 接龍一律是 DUPR 接龍：報名需 LINE 本人或手動填 DUPR 號碼，完賽可匯出 DUPR 上傳檔
+            isDupr: true,
+            duprClubUrl: (() => {
+              const u = (document.getElementById("create-dupr-club-url")?.value || "").trim().slice(0, 300);
+              return /^https?:\/\//i.test(u) ? u : "";
+            })()
           };
 
           saveToLocalTournaments(tournamentObj);

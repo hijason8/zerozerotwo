@@ -321,6 +321,7 @@
 ├── club_passwords/{社團key}       社團密碼雜湊（只有後端能讀寫）
 ├── club_mappings/                 舊的球員綁定資料（已停用、鎖住）
 ├── app_config/                    管理員 PIN 雜湊、LINE 機器人設定（只有後端）
+├── dupr_bindings/{DUPR 號碼}      綁定該號碼的 LINE ID（一個號碼只綁一個 LINE）
 ├── rate_limits/                   密碼嘗試次數紀錄（只有後端）
 └── ai_reports/{賽事ID}             AI 賽評的快取與使用次數（只有後端）
 ```
@@ -383,6 +384,8 @@
 | `lastClub` | 字串（≤40） | 上次看的社團名稱 |
 | `myClubs/{社團名URI編碼}` | `true` | 加入的社團 |
 | `following/{賽事ID}` | 數字 | 關注時間；**`0` 表示自己取消過**（見 9.3） |
+| `duprId` | 字串（4～12 碼英數大寫） | DUPR 號碼（DUPR 接龍用） |
+| `duprName` | 字串（≤10） | DUPR 接龍報名用的名稱 |
 
 ### 7.4 `clubs_metadata/{社團key}`
 
@@ -543,6 +546,17 @@ firebase deploy --only database
 - **失敗時：** Gemini 出錯、額度用完、金鑰沒設定，網頁一律顯示「AI 賽評暫時無法使用，請稍後再試」。
 - **注意：** Gemini 免費方案送出的內容，Google 可能用來改善產品（賽報只有暱稱與比分）。
 - **版面：** 賽事頁上方三顆按鈕在寬度 420px 以下的手機會隱藏圖示，讓中文維持一行（`styles.css`）。
+
+### 9.6.1 DUPR 接龍（初版）
+
+開局方式的「接龍」一律是 **DUPR 接龍**（`isDupr: true`）。設計與背景見專案知識庫 `claude/待辦_DUPR接龍.md`。
+- **建立：** 選 DUPR 接龍後多一欄「DUPR 社團連結（選填，`duprClubUrl`）」。
+- **報名（接龍大廳）：** 上「LINE 報名」：為自己 +1；第一次在原地填名稱與 DUPR 號碼，存在 `users/{LINE ID}/duprId`、`duprName`，之後一鍵。下「手動報名」：名稱＋DUPR 號碼，給沒有 LINE 或臨時加入的人。一般名字輸入框與社團成員快速點選在 DUPR 接龍隱藏。
+- **防冒用：** `dupr_bindings/{DUPR 號碼} = LINE ID`，一個號碼只能綁一個 LINE（只能新增、不能覆蓋）；手動填的號碼若已綁定 LINE 帳號則擋下。同一場號碼與名稱都不可重複。
+- **資料：** `tournaments/{id}/dupr/{名字key}` = `{ name, id, via: "line"|"manual", uid? }`；名字 key 為 `encodeURIComponent` 後把 `.` 換成 `%2E`。取消報名時一併刪除。
+- **標示：** 接龍大廳標題與賽事卡片顯示 `DUPR 賽` 標籤；分享訊息為「🔴 DUPR｜賽事名稱」。
+- **完賽匯出：** 結束後賽事頁上方多一個「DUPR」按鈕 → 核對視窗（選手與號碼、LINE／手動、每局比分；缺號碼、平手、人數不對的局標紅不上傳）→ 下載 CSV（BOM UTF-8）。**欄位是初版**，拿到 DUPR 官方範本後要調整。
+- 開賽後的排賽、記分與一般賽事完全相同。
 
 ### 9.7 LINE 整合
 

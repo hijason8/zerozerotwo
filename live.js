@@ -19,7 +19,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261203-9";
+} from "./utils.js?v=20261203-10";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -27,7 +27,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261203-9";
+} from "./scheduler.js?v=20261203-10";
 
 import {
   STATE,
@@ -40,7 +40,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261203-9";
+} from "./globals.js?v=20261203-10";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -508,6 +508,14 @@ function renderLiveUI(data) {
     aiReportBtn.classList.toggle("flex", canAi);
   }
 
+  // DUPR 上傳檔：DUPR 賽結束後才顯示
+  const duprBtn = document.getElementById("btn-live-dupr-export");
+  if (duprBtn) {
+    const canDupr = !!(STATE.tournamentData && STATE.tournamentData.isDupr && STATE.tournamentData.status === "completed");
+    duprBtn.classList.toggle("hidden", !canDupr);
+    duprBtn.classList.toggle("flex", canDupr);
+  }
+
   // Add Match / Add Player Toolbar (visible if hasAdmin)
   const adminToolbar = document.getElementById("live-admin-toolbar");
   if (adminToolbar) {
@@ -635,6 +643,28 @@ function renderLiveUI(data) {
     const liffBannerEl = document.getElementById("lobby-liff-profile-banner");
     if (liffBannerEl) liffBannerEl.classList.add("hidden");
 
+    // DUPR 接龍：改用「LINE 報名＋手動報名」，隱藏一般的名字輸入框與社團成員快速點選
+    const normalSignupEl = document.getElementById("lobby-normal-signup");
+    const duprSectionEl = document.getElementById("lobby-dupr-section");
+    if (data.isDupr) {
+      if (normalSignupEl) normalSignupEl.classList.add("hidden");
+      if (clubSectionEl) clubSectionEl.classList.add("hidden");
+      if (duprSectionEl) {
+        duprSectionEl.classList.remove("hidden");
+        renderDuprSignup(data, duprSectionEl);
+      }
+    } else {
+      if (normalSignupEl) normalSignupEl.classList.remove("hidden");
+      if (duprSectionEl) duprSectionEl.classList.add("hidden");
+    }
+    const lobbyTitleEl = document.getElementById("t-lobby-title");
+    if (lobbyTitleEl) {
+      const base = isZh ? "球局報名" : "Sign-up";
+      lobbyTitleEl.innerHTML = data.isDupr
+        ? `${base} <span class="ml-1 align-middle text-[10px] px-2 py-0.5 rounded font-bold bg-blue-500/10 text-blue-600 border border-blue-500/30">DUPR 賽</span>`
+        : base;
+    }
+
     renderLobbySchedulePlans(data);
 
     lucide.createIcons();
@@ -761,6 +791,10 @@ async function unregisterPlayerFromTournament(playerName) {
 
   const currentPlayers = (tData.players || []).filter(p => p !== name);
   tData.players = currentPlayers;
+  if (tData.isDupr && tData.dupr && tData.dupr[duprKey(name)]) {
+    delete tData.dupr[duprKey(name)];
+    if (STATE.db) remove(ref(STATE.db, `tournaments/${tData.id}/dupr/${duprKey(name)}`)).catch(() => { });
+  }
 
   saveToLocalTournaments(tData);
   if (STATE.db) {
@@ -803,6 +837,300 @@ async function joinRegistrationFromInput() {
   }
 }
 window.joinRegistrationFromInput = joinRegistrationFromInput;
+
+// ----------------------------------------------------
+// DUPR 接龍：LINE 報名（本人＋綁 DUPR 號碼）、手動報名（名稱＋號碼）、完賽匯出 DUPR 上傳檔
+// 資料：tournaments/{id}/dupr/{名字key} = { name, id, via: "line"|"manual", uid? }
+//       users/{LINE ID}/duprId、duprName；dupr_bindings/{DUPR 號碼} = LINE ID（一個號碼只綁一個 LINE）
+// ----------------------------------------------------
+function duprKey(name) {
+  return encodeURIComponent(name).replace(/\./g, "%2E");
+}
+function normalizeDuprId(raw) {
+  return String(raw || "").trim().toUpperCase().replace(/\s+/g, "");
+}
+function isValidDuprId(id) {
+  return /^[A-Z0-9]{4,12}$/.test(id);
+}
+function myDuprEntry(tData) {
+  if (!STATE.lineUserId || !tData || !tData.dupr) return null;
+  return Object.values(tData.dupr).find(e => e && e.uid === STATE.lineUserId && (tData.players || []).includes(e.name)) || null;
+}
+
+async function loadMyDupr() {
+  if (!STATE.lineUserId || !STATE.db) return null;
+  if (STATE.myDupr && STATE.myDupr.uid === STATE.lineUserId) return STATE.myDupr;
+  try {
+    const snap = await get(ref(STATE.db, `users/${STATE.lineUserId}`));
+    const u = snap.val() || {};
+    STATE.myDupr = { uid: STATE.lineUserId, id: u.duprId || "", name: u.duprName || "" };
+  } catch (e) {
+    STATE.myDupr = { uid: STATE.lineUserId, id: "", name: "" };
+  }
+  return STATE.myDupr;
+}
+
+function renderDuprSignup(tData, el) {
+  const isZh = STATE.lang === "zh-TW";
+  const mine = myDuprEntry(tData);
+  const club = (tData.duprClubUrl || "").trim();
+  const showForm = !!STATE.duprFirstTimeOpen && !mine;
+  const defaultName = (STATE.myDupr && STATE.myDupr.name) || (STATE.lineProfile && STATE.lineProfile.displayName) || "";
+  const clubRow = club ? `
+      <a href="${escapeHTML(club)}" target="_blank" rel="noopener"
+        class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl card-inner border hover:border-blue-500/30 text-xs font-bold text-blue-600 transition active:scale-95">
+        <i data-lucide="external-link" class="w-3.5 h-3.5"></i> ${isZh ? "加入 DUPR 社團" : "Join DUPR club"}
+      </a>` : "";
+  el.innerHTML = `
+    <div class="space-y-3">
+      <div class="text-[11px] sub-text flex items-center gap-2 flex-wrap">
+        <span>${isZh ? "這場成績會送進 DUPR，報名前請先加入 DUPR 社團。" : "Results go to DUPR. Please join the DUPR club before signing up."}</span>
+        ${clubRow}
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="text-xs font-bold">${isZh ? "LINE 報名" : "Sign up with LINE"}</div>
+        ${mine ? `
+          <div class="flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs">
+            <span class="font-bold text-emerald-700 dark:text-emerald-400">${isZh ? "已報名" : "Signed up"}：${escapeHTML(mine.name)}</span>
+            <button type="button" onclick="unregisterPlayerFromTournament('${escapeJsAttr(mine.name)}')" class="font-bold sub-text hover:text-rose-500">${isZh ? "取消報名" : "Cancel"}</button>
+          </div>` : showForm ? `
+          <div class="space-y-2 p-3 rounded-xl card-inner border">
+            <div class="flex items-center gap-2">
+              <span class="w-16 shrink-0 text-xs font-semibold">${isZh ? "名稱" : "Name"}</span>
+              <input type="text" id="dupr-line-name" maxlength="10" autocomplete="off" value="${escapeHTML(defaultName.slice(0, 10))}"
+                class="flex-1 min-w-0 input-bg border rounded-lg px-2.5 py-2 text-xs focus:border-emerald-500 focus:outline-none" />
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="w-16 shrink-0 text-xs font-semibold">${isZh ? "DUPR 號碼" : "DUPR ID"}</span>
+              <input type="text" id="dupr-line-id" maxlength="12" autocomplete="off" autocapitalize="characters"
+                class="flex-1 min-w-0 input-bg border rounded-lg px-2.5 py-2 text-xs font-mono uppercase focus:border-emerald-500 focus:outline-none" />
+            </div>
+            <p class="text-[11px] sub-text">${isZh ? "DUPR 號碼在 DUPR App 的個人頁；只要填這一次。" : "Your DUPR ID is on your DUPR app profile. You only enter it once."}</p>
+            <button type="button" onclick="duprSaveFirstTime()" class="w-full py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold rounded-xl text-xs shadow-sm active:scale-95 transition">${isZh ? "確定報名" : "Sign up"}</button>
+          </div>` : `
+          <button type="button" onclick="duprLineSignup()" class="w-full py-3 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold rounded-xl text-sm shadow-sm active:scale-95 transition flex items-center justify-center gap-1.5">
+            <i data-lucide="user-plus" class="w-4 h-4"></i> ${isZh ? "為自己 +1" : "+1 for me"}
+          </button>`}
+      </div>
+
+      <div class="space-y-1.5">
+        <div class="text-xs font-bold">${isZh ? "手動報名" : "Manual sign-up"}</div>
+        <div class="space-y-2 p-3 rounded-xl card-inner border">
+          <div class="flex items-center gap-2">
+            <span class="w-16 shrink-0 text-xs font-semibold">${isZh ? "名稱" : "Name"}</span>
+            <input type="text" id="dupr-manual-name" maxlength="10" autocomplete="off"
+              class="flex-1 min-w-0 input-bg border rounded-lg px-2.5 py-2 text-xs focus:border-emerald-500 focus:outline-none" />
+          </div>
+          <div class="flex items-center gap-2">
+            <span class="w-16 shrink-0 text-xs font-semibold">${isZh ? "DUPR 號碼" : "DUPR ID"}</span>
+            <input type="text" id="dupr-manual-id" maxlength="12" autocomplete="off" autocapitalize="characters"
+              class="flex-1 min-w-0 input-bg border rounded-lg px-2.5 py-2 text-xs font-mono uppercase focus:border-emerald-500 focus:outline-none" />
+          </div>
+          <div class="flex justify-end">
+            <button type="button" onclick="duprManualSignup()" class="px-4 py-2 card-inner border rounded-xl text-xs font-bold hover:border-emerald-500/50 active:scale-95 transition">${isZh ? "報名" : "Sign up"}</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  lucide.createIcons({ root: el });
+}
+
+// 同一場裡，號碼不可重複；名字已被別的號碼用掉也不行
+function duprConflictInEvent(tData, name, id) {
+  const isZh = STATE.lang === "zh-TW";
+  const entries = Object.values(tData.dupr || {}).filter(e => e && (tData.players || []).includes(e.name));
+  if (entries.some(e => e.id === id)) return isZh ? "這個 DUPR 號碼已經報名了" : "This DUPR ID is already signed up";
+  if ((tData.players || []).includes(name)) return isZh ? `「${name}」已在名單中，請換一個名稱` : `"${name}" is already on the list`;
+  return null;
+}
+
+async function duprRegister(tData, name, id, via) {
+  await registerPlayerToTournament(name);
+  if (!(tData.players || []).includes(name)) return false; // 額滿等原因沒報上
+  const entry = { name, id, via };
+  if (via === "line") entry.uid = STATE.lineUserId;
+  tData.dupr = Object.assign({}, tData.dupr || {}, { [duprKey(name)]: entry });
+  saveToLocalTournaments(tData);
+  if (STATE.db) {
+    try { await set(ref(STATE.db, `tournaments/${tData.id}/dupr/${duprKey(name)}`), entry); } catch (e) { console.error(e); }
+  }
+  renderLiveUI(tData);
+  return true;
+}
+
+async function duprLineSignup() {
+  const tData = STATE.tournamentData;
+  if (!tData) return;
+  const isZh = STATE.lang === "zh-TW";
+  if (!STATE.lineUserId) {
+    showToast(isZh ? "請先用 LINE 登入" : "Please log in with LINE first", "info");
+    if (typeof window.handleLineLoginClick === "function") window.handleLineLoginClick();
+    return;
+  }
+  const me = await loadMyDupr();
+  if (!me || !me.id) {
+    STATE.duprFirstTimeOpen = true;
+    renderLiveUI(tData);
+    setTimeout(() => document.getElementById("dupr-line-id")?.focus(), 50);
+    return;
+  }
+  const name = (me.name || (STATE.lineProfile && STATE.lineProfile.displayName) || "").trim().slice(0, 10);
+  if (!name) { STATE.duprFirstTimeOpen = true; renderLiveUI(tData); return; }
+  const conflict = duprConflictInEvent(tData, name, me.id);
+  if (conflict) { showToast(conflict, "warning"); return; }
+  await duprRegister(tData, name, me.id, "line");
+}
+window.duprLineSignup = duprLineSignup;
+
+async function duprSaveFirstTime() {
+  const tData = STATE.tournamentData;
+  if (!tData || !STATE.lineUserId) return;
+  const isZh = STATE.lang === "zh-TW";
+  const name = (document.getElementById("dupr-line-name")?.value || "").trim().slice(0, 10);
+  const id = normalizeDuprId(document.getElementById("dupr-line-id")?.value);
+  if (!name) { showToast(isZh ? "請輸入名稱" : "Please enter a name", "warning"); return; }
+  if (!isValidDuprId(id)) { showToast(isZh ? "DUPR 號碼格式不對（英文字母與數字）" : "Invalid DUPR ID", "warning"); return; }
+  const conflict = duprConflictInEvent(tData, name, id);
+  if (conflict) { showToast(conflict, "warning"); return; }
+  if (STATE.db) {
+    try {
+      const bindRef = ref(STATE.db, `dupr_bindings/${id}`);
+      const owner = (await get(bindRef)).val();
+      if (owner && owner !== STATE.lineUserId) {
+        showToast(isZh ? "這個 DUPR 號碼已經綁定在其他 LINE 帳號" : "This DUPR ID is linked to another LINE account", "error");
+        return;
+      }
+      if (!owner) await set(bindRef, STATE.lineUserId);
+      await update(ref(STATE.db, `users/${STATE.lineUserId}`), { duprId: id, duprName: name });
+    } catch (e) {
+      console.error("DUPR 綁定失敗:", e);
+      showToast(isZh ? "儲存 DUPR 號碼失敗，請稍後再試" : "Could not save DUPR ID", "error");
+      return;
+    }
+  }
+  STATE.myDupr = { uid: STATE.lineUserId, id, name };
+  STATE.duprFirstTimeOpen = false;
+  await duprRegister(tData, name, id, "line");
+}
+window.duprSaveFirstTime = duprSaveFirstTime;
+
+async function duprManualSignup() {
+  const tData = STATE.tournamentData;
+  if (!tData) return;
+  const isZh = STATE.lang === "zh-TW";
+  const nameEl = document.getElementById("dupr-manual-name");
+  const idEl = document.getElementById("dupr-manual-id");
+  const name = (nameEl?.value || "").trim().slice(0, 10);
+  const id = normalizeDuprId(idEl?.value);
+  if (!name) { showToast(isZh ? "請輸入名稱" : "Please enter a name", "warning"); return; }
+  if (!isValidDuprId(id)) { showToast(isZh ? "DUPR 號碼格式不對（英文字母與數字）" : "Invalid DUPR ID", "warning"); return; }
+  const conflict = duprConflictInEvent(tData, name, id);
+  if (conflict) { showToast(conflict, "warning"); return; }
+  if (STATE.db) {
+    try {
+      const owner = (await get(ref(STATE.db, `dupr_bindings/${id}`))).val();
+      if (owner && owner !== STATE.lineUserId) {
+        showToast(isZh ? "這個號碼已綁定 LINE 帳號，請本人用 LINE 報名" : "This ID is linked to a LINE account; please sign up with LINE", "error");
+        return;
+      }
+    } catch (e) { }
+  }
+  const ok = await duprRegister(tData, name, id, "manual");
+  if (ok) {
+    const n = document.getElementById("dupr-manual-name"); if (n) n.value = "";
+    const i = document.getElementById("dupr-manual-id"); if (i) i.value = "";
+  }
+}
+window.duprManualSignup = duprManualSignup;
+
+// ---------- 完賽匯出 DUPR 上傳檔 ----------
+function duprGames(tData) {
+  const map = {};
+  Object.values(tData.dupr || {}).forEach(e => { if (e && e.name) map[e.name] = e; });
+  return (tData.matches || []).filter(m => m && m.completed && !m.voided
+    && m.blueScore !== "" && m.blueScore != null && m.redScore !== "" && m.redScore != null)
+    .map(m => {
+      const blue = m.blue || [], red = m.red || [];
+      const bs = Number(m.blueScore), rs = Number(m.redScore);
+      const all = [...blue, ...red];
+      const missing = all.filter(p => !map[p]);
+      let problem = "";
+      if (missing.length) problem = (STATE.lang === "zh-TW" ? "缺號碼：" : "Missing ID: ") + missing.join("、");
+      else if (bs === rs) problem = STATE.lang === "zh-TW" ? "平手" : "Tie";
+      else if (blue.length !== red.length || (blue.length !== 1 && blue.length !== 2)) problem = STATE.lang === "zh-TW" ? "人數不對" : "Uneven teams";
+      return { m, blue, red, bs, rs, map, problem };
+    });
+}
+
+function openDuprExport() {
+  const tData = STATE.tournamentData;
+  if (!tData || !tData.isDupr) return;
+  const isZh = STATE.lang === "zh-TW";
+  const games = duprGames(tData);
+  const ok = games.filter(g => !g.problem);
+  const people = Object.values(tData.dupr || {}).filter(e => e && (tData.players || []).includes(e.name));
+  const noId = (tData.players || []).filter(p => !people.some(e => e.name === p));
+  let modal = document.getElementById("modal-dupr-export");
+  if (!modal) {
+    modal = document.createElement("div");
+    modal.id = "modal-dupr-export";
+    modal.className = "fixed inset-0 z-50 bg-stone-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4";
+    modal.addEventListener("click", e => { if (e.target === modal) modal.classList.add("hidden"); });
+    document.body.appendChild(modal);
+  }
+  const team = (arr, map) => arr.map(p => `${escapeHTML(p)}${map[p] ? ` <span class="font-mono sub-text">${escapeHTML(map[p].id)}</span>` : ""}`).join(" & ");
+  modal.innerHTML = `
+    <div class="glass-card rounded-2xl max-w-md w-full p-5 space-y-4 max-h-[85vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2">
+        <div>
+          <h3 class="text-sm font-bold font-display">${isZh ? "DUPR 上傳檔" : "DUPR upload file"}</h3>
+          <p class="text-xs sub-text">${isZh ? `可上傳 ${ok.length} 局，共 ${games.length} 局。下載前請核對。` : `${ok.length} of ${games.length} games ready. Please check before downloading.`}</p>
+        </div>
+        <button type="button" onclick="document.getElementById('modal-dupr-export').classList.add('hidden')" class="sub-text hover:text-rose-500 text-lg leading-none">✕</button>
+      </div>
+      <div class="space-y-1">
+        <div class="text-xs font-bold">${isZh ? "選手" : "Players"}</div>
+        ${people.map(e => `<div class="flex justify-between text-xs"><span>${escapeHTML(e.name)}</span><span class="font-mono">${escapeHTML(e.id)} <span class="sub-text">${e.via === "manual" ? (isZh ? "手動" : "manual") : "LINE"}</span></span></div>`).join("")}
+        ${noId.map(p => `<div class="flex justify-between text-xs text-rose-500"><span>${escapeHTML(p)}</span><span>${isZh ? "沒有 DUPR 號碼" : "No DUPR ID"}</span></div>`).join("")}
+      </div>
+      <div class="space-y-1">
+        <div class="text-xs font-bold">${isZh ? "對戰" : "Games"}</div>
+        ${games.map(g => `<div class="text-xs py-1 border-b border-stone-200/60 ${g.problem ? "text-rose-500" : ""}">
+          #${escapeHTML(String(g.m.id))}　${team(g.blue, g.map)} <b>${g.bs}:${g.rs}</b> ${team(g.red, g.map)}
+          ${g.problem ? `<div class="text-[11px]">${isZh ? "不會上傳" : "Skipped"}：${escapeHTML(g.problem)}</div>` : ""}
+        </div>`).join("")}
+      </div>
+      <p class="text-[11px] sub-text">${isZh ? "由 DUPR 社團負責人到 DUPR 後台上傳；選手需是該社團成員或受邀選手。初版格式，正式欄位待依 DUPR 官方範本調整。" : "A DUPR club organizer uploads this file. Players must be club members or invited. Draft format; columns will follow DUPR's official template."}</p>
+      <button type="button" onclick="downloadDuprCsv()" ${ok.length ? "" : "disabled"} class="w-full py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold rounded-xl text-xs shadow-sm active:scale-95 transition ${ok.length ? "" : "opacity-50"}">${isZh ? "下載 CSV" : "Download CSV"}</button>
+    </div>`;
+  modal.classList.remove("hidden");
+}
+window.openDuprExport = openDuprExport;
+
+function downloadDuprCsv() {
+  const tData = STATE.tournamentData;
+  if (!tData) return;
+  const games = duprGames(tData).filter(g => !g.problem);
+  const d = new Date(tData.completedAt || tData.startedAt || tData.createdAt || Date.now());
+  const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const q = v => `"${String(v == null ? "" : v).replace(/"/g, '""')}"`;
+  const header = ["matchType", "scoreType", "event", "date", "playerA1", "playerA1DuprId", "playerA2", "playerA2DuprId", "playerB1", "playerB1DuprId", "playerB2", "playerB2DuprId", "teamAGame1", "teamBGame1"];
+  const rows = games.map(g => {
+    const doubles = g.blue.length === 2;
+    const p = (arr, i) => arr[i] ? [arr[i], g.map[arr[i]].id] : ["", ""];
+    return [doubles ? "D" : "S", (tData.scoringType === "rally" || !tData.scoringType) ? "RALLY" : "SIDEOUT", tData.name || "", date,
+      ...p(g.blue, 0), ...p(g.blue, 1), ...p(g.red, 0), ...p(g.red, 1), g.bs, g.rs].map(q).join(",");
+  });
+  const csv = "﻿" + [header.map(q).join(","), ...rows].join("\r\n");
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `DUPR_${tData.id}_${date}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+window.downloadDuprCsv = downloadDuprCsv;
 
 function renderLobbySchedulePlans(tData) {
   const wrap = document.getElementById("lobby-schedule-plans-wrap");

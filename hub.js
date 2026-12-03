@@ -13,7 +13,7 @@ import {
   startAt,
   equalTo
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, escapeJsAttr, safeSetLocal } from "./utils.js?v=20261203-9";
+import { escapeHTML, escapeJsAttr, safeSetLocal } from "./utils.js?v=20261203-10";
 
 import {
   STATE,
@@ -25,7 +25,7 @@ import {
   getAllUniqueClubs,
   populateNavClubSelect,
   populateCreateClubSelect
-} from "./globals.js?v=20261203-9";
+} from "./globals.js?v=20261203-10";
 
 
 // 首頁／比賽中／等待報名只需要近期賽事：最近 30 天建立的（進行中、報名中），
@@ -202,6 +202,7 @@ export function renderTournamentCard(tData, opts = {}) {
           <span class="px-2 py-0.5 rounded-md text-[10px] font-bold font-mono card-inner text-emerald-600 dark:text-emerald-400 border">${escapeHTML(tData.id)}</span>
           ${clubBadge}
           ${privacyBadge}
+          ${tData.isDupr ? '<span class="text-[10px] px-2 py-0.5 rounded font-bold bg-blue-500/10 text-blue-600 border border-blue-500/30">DUPR 賽</span>' : ''}
           ${tData.partnerType === 'singles' ? `<span class="text-[10px] px-2 py-0.5 rounded font-bold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20">${STATE.lang === 'zh-TW' ? '個人單打' : 'Singles'}</span>` : ''}
         </div>
 

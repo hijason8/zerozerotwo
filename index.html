@@ -155,7 +155,7 @@
   </script>
 
   <!-- Custom Stylesheet -->
-  <link rel="stylesheet" href="./styles.css?v=20261203-9" />
+  <link rel="stylesheet" href="./styles.css?v=20261203-10" />
   <!-- Tailwind CSS：預先產生好的樣式檔（設定在 tailwind.config.js，改了 class 後執行 ./build-css.sh）
        放在 styles.css 之後，維持與原本 CDN 版相同的樣式優先順序 -->
   <link rel="stylesheet" href="./tailwind.css?v=20261111-1" />
@@ -513,7 +513,7 @@
               class="mode-btn-inactive py-3 px-3 sm:px-4 rounded-2xl border-2 text-xs font-bold transition flex items-center justify-start hover-lift active:scale-95 shadow-sm">
               <div class="flex items-center gap-2">
                 <i data-lucide="clipboard-list" class="w-4 h-4 text-stone-400"></i>
-                <span class="text-xs sm:text-sm font-display font-black" id="t-entry-reg-title">建立接龍</span>
+                <span class="text-xs sm:text-sm font-display font-black" id="t-entry-reg-title">DUPR 接龍</span>
               </div>
             </button>
           </div>
@@ -524,8 +524,8 @@
         <div id="wrap-registration-hint"
           class="hidden px-3.5 py-2.5 rounded-2xl card-inner border border-emerald-500/30 text-xs bg-emerald-500/5 flex items-center gap-1.5 flex-wrap">
           <i data-lucide="info" class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"></i>
-          <span class="font-bold text-emerald-600 dark:text-emerald-400" id="t-reg-hint-title">建立接龍說明：</span>
-          <span class="sub-text text-[11px]" id="t-reg-hint-desc">等待報名，賽事模式待開賽時確認</span>
+          <span class="font-bold text-emerald-600 dark:text-emerald-400" id="t-reg-hint-title">DUPR 接龍：</span>
+          <span class="sub-text text-[11px]" id="t-reg-hint-desc">報名需本人 LINE 登入並填 DUPR 號碼（沒有 LINE 可手動報名），完賽後可匯出 DUPR 上傳檔。賽事模式待開賽時確認。</span>
         </div>
 
         <!-- 人數上限 (選填，直接開打時隱藏) -->
@@ -539,6 +539,17 @@
               class="w-full input-bg border rounded-xl p-2.5 text-xs sm:text-sm focus:border-emerald-500 focus:outline-none transition pr-10 font-bold font-mono" />
             <span class="absolute right-3 top-1/2 -translate-y-1/2 text-xs sub-text font-bold" data-en="ppl">人</span>
           </div>
+        </div>
+
+        <!-- DUPR 社團連結（選填，只在 DUPR 接龍顯示）：接龍大廳會顯示「加入 DUPR 社團」按鈕 -->
+        <div id="wrap-create-dupr-club" class="hidden space-y-1.5">
+          <label class="block text-xs sm:text-sm font-semibold flex items-center gap-1.5">
+            <i data-lucide="link" class="w-3.5 h-3.5 text-emerald-500"></i>
+            <span id="t-label-dupr-club">DUPR 社團連結（選填）</span>
+          </label>
+          <input type="url" id="create-dupr-club-url" maxlength="300" autocomplete="off" placeholder="https://"
+            class="w-full input-bg border rounded-xl p-2.5 text-xs sm:text-sm focus:border-emerald-500 focus:outline-none transition" />
+          <p class="text-[11px] sub-text" id="t-hint-dupr-club">填了會在報名頁顯示「加入 DUPR 社團」按鈕</p>
         </div>
 
         <!-- Instant Play Sections Wrapper (Visible when entryMode === 'instant') -->
@@ -809,6 +820,12 @@
             <i data-lucide="file-text" class="w-3.5 h-3.5 text-stone-500 dark:text-slate-400"></i>
             <span id="text-live-copy-report">文字賽報</span>
           </button>
+          <!-- DUPR 上傳檔：只在 DUPR 賽結束後顯示 -->
+          <button onclick="openDuprExport()" id="btn-live-dupr-export"
+            class="hidden flex-1 min-w-0 px-2 sm:px-3 py-2 rounded-xl card-inner border hover:border-emerald-500/50 text-xs font-bold items-center justify-center gap-1 sm:gap-1.5 transition shadow-sm active:scale-95 outline-none cursor-pointer">
+            <i data-lucide="download" class="w-3.5 h-3.5 text-blue-600"></i>
+            <span>DUPR</span>
+          </button>
           <button onclick="openShareModal()" id="t-share-btn"
             class="flex-1 min-w-0 px-2 sm:px-3 py-2 rounded-xl card-inner border hover:border-emerald-500/50 text-xs font-bold flex items-center justify-center gap-1 sm:gap-1.5 transition shadow-sm active:scale-95 outline-none cursor-pointer">
             <i data-lucide="share-2" class="w-3.5 h-3.5 text-emerald-500"></i>
@@ -905,7 +922,10 @@
             <!-- LINE Quick Check-in Banner (Shown when LINE profile detected) -->
             <div id="lobby-liff-profile-banner" class="hidden"></div>
 
-            <div class="flex items-center gap-2">
+            <!-- DUPR 接龍的報名區（LINE 報名＋手動報名），由 live.js 產生 -->
+            <div id="lobby-dupr-section" class="hidden"></div>
+
+            <div class="flex items-center gap-2" id="lobby-normal-signup">
               <div class="relative flex-1">
                 <input type="text" id="lobby-player-input" placeholder="輸入姓名（支援批量輸入）"
                   class="w-full input-bg border rounded-xl pl-3 pr-20 py-2.5 text-xs sm:text-sm focus:border-teal-500 focus:outline-none shadow-inner"
@@ -2221,7 +2241,7 @@
       limitToLast,
       runTransaction
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-    import { I18N } from "./i18n.js?v=20261203-9";
+    import { I18N } from "./i18n.js?v=20261203-10";
     window.I18N = I18N;
 
     function t(key) {
@@ -2243,14 +2263,14 @@
       safeGetLocalJSON,
       sha256,
       isTransientPlayer
-    } from "./utils.js?v=20261203-9";
-    import "./club.js?v=20261203-9";
-    import "./tournament-create.js?v=20261203-9";
-    import "./live.js?v=20261203-9";
-    import "./activities.js?v=20261203-9";
-    import "./hub.js?v=20261203-9";
-    import "./line.js?v=20261203-9";
-    import { applyLanguageUI } from "./i18n-ui.js?v=20261203-9";
+    } from "./utils.js?v=20261203-10";
+    import "./club.js?v=20261203-10";
+    import "./tournament-create.js?v=20261203-10";
+    import "./live.js?v=20261203-10";
+    import "./activities.js?v=20261203-10";
+    import "./hub.js?v=20261203-10";
+    import "./line.js?v=20261203-10";
+    import { applyLanguageUI } from "./i18n-ui.js?v=20261203-10";
 
     window.escapeHTML = escapeHTML;
     window.escapeHtml = escapeHTML;

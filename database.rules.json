@@ -101,6 +101,12 @@
             ".validate": "newData.isNumber()"
           }
         },
+        "duprId": {
+          ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{4,12}$/)"
+        },
+        "duprName": {
+          ".validate": "newData.isString() && newData.val().length <= 10"
+        },
         "$other": {
           ".validate": false
         }
@@ -121,6 +127,13 @@
       "$code": {
         ".write": "!data.exists() || (newData.exists() && root.child('clubs_metadata').child(newData.val()).child('code').val() === $code)",
         ".validate": "newData.isString() && newData.val().length <= 300 && $code.matches(/^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{5}$/)"
+      }
+    },
+    "dupr_bindings": {
+      ".read": true,
+      "$dupr_id": {
+        ".write": "!data.exists()",
+        ".validate": "newData.isString() && newData.val().length <= 100 && $dupr_id.matches(/^[A-Z0-9]{4,12}$/)"
       }
     }
   }

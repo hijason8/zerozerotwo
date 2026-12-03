@@ -8,7 +8,7 @@ import {
   get,
   update
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML } from "./utils.js?v=20261203-9";
+import { escapeHTML } from "./utils.js?v=20261203-10";
 
 import {
   STATE,
@@ -16,7 +16,7 @@ import {
   showToast,
   navigateTo,
   renderLiveUI
-} from "./globals.js?v=20261203-9";
+} from "./globals.js?v=20261203-10";
 
 const LIFF_ID = (typeof window !== "undefined" && window.LIFF_ID) || "2012043789-KvKpHLCt";
 const LIFF_URL = (typeof window !== "undefined" && window.LIFF_URL) || "https://liff.line.me/2012043789-KvKpHLCt";
@@ -255,6 +255,7 @@ export async function initLiffAndUser() {
       }
       STATE.lineUserId = profile.userId;
       STATE.lineProfile = profile;
+      STATE.myDupr = null; // DUPR 號碼等報名時再讀（live.js loadMyDupr）
       try { localStorage.setItem("pb_last_line_uid", profile.userId); } catch (e) { }
 
       if (profile.displayName) {
@@ -722,7 +723,7 @@ function buildShareText() {
   }
   const title = (modal && modal.dataset.name) || (tData && tData.name) || "ZeroZeroTwo";
   const url = getTournamentShareUrl(tId);
-  const head = `🔴 ${title}`;
+  const head = (tData && tData.isDupr) ? `🔴 DUPR｜${title}` : `🔴 ${title}`;
   return { head, url, full: `${head}\n${url}` };
 }
 
