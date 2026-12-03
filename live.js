@@ -19,7 +19,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261203-11";
+} from "./utils.js?v=20261203-12";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -27,7 +27,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261203-11";
+} from "./scheduler.js?v=20261203-12";
 
 import {
   STATE,
@@ -40,7 +40,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261203-11";
+} from "./globals.js?v=20261203-12";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -1075,6 +1075,7 @@ function duprGames(tData) {
       let problem = "";
       if (missing.length) problem = (STATE.lang === "zh-TW" ? "缺號碼：" : "Missing ID: ") + missing.join("、");
       else if (bs === rs) problem = STATE.lang === "zh-TW" ? "平手" : "Tie";
+      else if (Math.max(bs, rs) < 6) problem = STATE.lang === "zh-TW" ? "勝方未滿 6 分（DUPR 不計）" : "Winner under 6 points (DUPR won't count it)";
       else if (blue.length !== red.length || (blue.length !== 1 && blue.length !== 2)) problem = STATE.lang === "zh-TW" ? "人數不對" : "Uneven teams";
       return { m, blue, red, bs, rs, map, problem };
     });
