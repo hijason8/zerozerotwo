@@ -19,7 +19,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261203-13";
+} from "./utils.js?v=20261203-14";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -27,7 +27,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261203-13";
+} from "./scheduler.js?v=20261203-14";
 
 import {
   STATE,
@@ -40,7 +40,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261203-13";
+} from "./globals.js?v=20261203-14";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -939,7 +939,7 @@ function renderDuprSignup(tData, el) {
 
   el.innerHTML = `
     <div class="space-y-3">
-      <p class="text-[11px] sub-text">${isZh ? "成績不會自動送進 DUPR，賽後由社團負責人上傳彙整檔案。" : "Results are not sent to DUPR automatically; the club organizer uploads the summary file after the event."}</p>
+      <p class="text-[11px] sub-text">${isZh ? "成績不會自動送進 DUPR，賽後由社團負責人上傳最終成績。" : "Results are not sent to DUPR automatically; the club organizer uploads the final results after the event."}</p>
       ${clubRow ? `<div>${clubRow}</div>` : ""}
       <div class="space-y-1.5">
         <div class="text-xs font-bold">${isZh ? "LINE 報名" : "Sign up with LINE"}</div>
