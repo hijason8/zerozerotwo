@@ -19,7 +19,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261204-6";
+} from "./utils.js?v=20261204-7";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -27,7 +27,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261204-6";
+} from "./scheduler.js?v=20261204-7";
 
 import {
   STATE,
@@ -40,7 +40,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261204-6";
+} from "./globals.js?v=20261204-7";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -428,6 +428,17 @@ function renderLiveUI(data) {
   const adminBtn = document.getElementById("btn-toggle-live-admin");
   const adminText = document.getElementById("text-toggle-live-admin");
   const adminIcon = document.getElementById("icon-toggle-live-admin");
+  // 圖示已被 Lucide 換成 <svg>，只改屬性不會變圖；需要換圖時重建 <i> 再只在這顆按鈕內產生圖示
+  const setAdminIcon = (name) => {
+    const cur = document.getElementById("icon-toggle-live-admin");
+    if (!adminBtn || (cur && cur.getAttribute("data-lucide") === name && cur.tagName.toLowerCase() === "svg")) return;
+    const i = document.createElement("i");
+    i.id = "icon-toggle-live-admin";
+    i.setAttribute("data-lucide", name);
+    i.className = "w-3.5 h-3.5 text-emerald-500";
+    if (cur) cur.replaceWith(i); else adminBtn.prepend(i);
+    if (window.lucide) lucide.createIcons({ root: adminBtn });
+  };
   if (adminBtn && adminText) {
     const isFrozen = isFinished && !STATE.isAdmin;
     if (isFrozen) {
@@ -438,11 +449,11 @@ function renderLiveUI(data) {
     } else if (hasAdmin) {
       adminBtn.className = "flex-1 px-3 py-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-sm active:scale-95 outline-none cursor-pointer";
       adminText.innerText = isZh ? "操作中" : "In Operation";
-      if (adminIcon) adminIcon.setAttribute("data-lucide", "edit-3");
+      setAdminIcon("edit-3");
     } else {
       adminBtn.className = "flex-1 px-3 py-2 rounded-xl card-inner border hover:border-emerald-500/50 text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-sm active:scale-95 outline-none text-stone-700 dark:text-slate-300 cursor-pointer";
       adminText.innerText = isZh ? "開啟操作" : "Enable Controls";
-      if (adminIcon) adminIcon.setAttribute("data-lucide", "edit-3");
+      setAdminIcon("edit-3");
     }
   }
 
