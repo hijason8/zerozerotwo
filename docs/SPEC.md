@@ -321,6 +321,8 @@
 ├── club_passwords/{社團key}       社團密碼雜湊（只有後端能讀寫）
 ├── club_mappings/                 舊的球員綁定資料（已停用、鎖住）
 ├── app_config/                    管理員 PIN 雜湊、LINE 機器人設定（只有後端）
+├── club_dupr/{社團key}/{名字key}   DUPR 號碼（同社團共用，賽後匯出自動帶入）
+├── dupr_event/{賽事ID}/{名字key}   該場賽事填過的 DUPR 號碼
 ├── rate_limits/                   密碼嘗試次數紀錄（只有後端）
 └── ai_reports/{賽事ID}             AI 賽評的快取與使用次數（只有後端）
 ```
@@ -543,6 +545,17 @@ firebase deploy --only database
 - **失敗時：** Gemini 出錯、額度用完、金鑰沒設定，網頁一律顯示「AI 賽評暫時無法使用，請稍後再試」。
 - **注意：** Gemini 免費方案送出的內容，Google 可能用來改善產品（賽報只有暱稱與比分）。
 - **版面：** 賽事頁上方三顆按鈕在寬度 420px 以下的手機會隱藏圖示，讓中文維持一行（`styles.css`）。
+
+### 9.6.1 DUPR 賽後匯出
+
+給辦 DUPR 活動的球館／社團工作人員用：平常流程（貼名單、直接開打或接龍）完全不變，只在賽後多一個匯出。背景與研究見專案知識庫 `claude/待辦_DUPR接龍.md`。
+- **按鈕：** 賽事結束、且有記分的局時，賽事頁上方出現「DUPR」按鈕（所有賽事都有）。
+- **填號碼：** 列出這場所有出賽選手，每人一格 DUPR 號碼（4～12 碼英數，自動轉大寫）。帶入順序：這場存過的 > 同社團存過的（照名字對應）> 空白；都可修改（同名不同人、選錯時更正）。
+- **核對：** 下方列出每局；缺號碼、平手、不是 1 對 1／2 對 2、勝方未滿 6 分的局標紅並寫原因，不會上傳。邊填邊更新。
+- **下載：** 按「儲存號碼並下載 CSV」→ 號碼存到 `dupr_event/{賽事ID}/{名字key}`，有社團再存到 `club_dupr/{社團key}/{名字key}` → 下載 `DUPR_{賽事ID}_{日期}.csv`。
+- **固定搭檔：** 隊名用 & ／ + 、 , 等分隔時拆成兩人；拆不出來的局標成人數不對。
+- **CSV 格式：** DUPR「Import Matches」範本 27 欄：`matchType`（D／S）、`event`、`date`（yyyy-MM-dd）、四位選手各三欄（名稱、DuprId、ExternalId 留空）、`teamAGame1`～`teamBGame5`（只填第 1 局）、`location`（留空）、`scoreType`（RALLY／SIDEOUT）。UTF-8 不加 BOM。欄位來源是第三方工具附的範本，RALLY 寫法、location 是否必填、中文名稱是否可用，待官方範本或實際上傳確認。
+- **上傳：** 由 DUPR 社團負責人到 DUPR **網頁版**「Import Matches via CSV」上傳（DUPR 手機 App 不能上傳 CSV）；選手需是該社團成員或受邀選手。我們不代為上傳。
 
 ### 9.7 LINE 整合
 

@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261203-9";
+import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261204-1";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -26,7 +26,7 @@ import {
   openLineLoginPromptModal,
   addUserClubToFirebase,
   populateCreateClubSelect
-} from "./globals.js?v=20261203-9";
+} from "./globals.js?v=20261204-1";
 
 const isTransientPlayer = (name) => {
   if (typeof window !== "undefined" && typeof window.isTransientPlayer === "function") {
@@ -2668,7 +2668,8 @@ const isTransientPlayer = (name) => {
       report += info + "\n";
       const statusLabel = isRegistering ? (isZh ? "報名中" : "Sign-up") : (isFinishedT ? (isZh ? "已結束" : "Finished") : (isZh ? "進行中" : "In progress"));
       let status = isZh ? `狀態：${statusLabel}｜${unitStr}` : `Status: ${statusLabel} | ${unitStr}`;
-      if (isRegistering && tData.maxPlayers) status += isZh ? `（上限 ${tData.maxPlayers}）` : ` (max ${tData.maxPlayers})`;
+      // 沒填人數上限時系統預設 100，不顯示
+      if (isRegistering && tData.maxPlayers && Number(tData.maxPlayers) !== 100) status += isZh ? `（上限 ${tData.maxPlayers}）` : ` (max ${tData.maxPlayers})`;
       if (!isRegistering) status += isZh ? `｜完賽 ${completedCount} / 共 ${totalMatches} 局` : ` | ${completedCount} / ${totalMatches} played`;
       if (!isRegistering && voidedCount > 0) status += isZh ? `（取消 ${voidedCount}）` : ` (${voidedCount} voided)`;
       report += status + "\n" + line + "\n";
