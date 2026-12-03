@@ -519,7 +519,7 @@ firebase deploy --only database
 
 ### 9.6 文字賽報與 AI 賽評
 
-> **AI 賽評目前暫停（2026/12）**：Gemini 免費版常無法使用、體驗不好，網頁入口（賽事頁按鈕、社團戰績 ✨）全部隱藏。後端 `aiReportSummary` 與網頁程式保留，要恢復時把 `club.js` 的 `AI_REPORT_ENABLED` 改成 true、`live.js` 的 `canAi` 恢復判斷，並先修好 Gemini 設定（3.8 不支援 thinking minimal，見 PR #85）。下面是原本的規則。
+> **AI 賽評目前暫停（2026/12）**：Gemini 免費版常無法使用、體驗不好，網頁入口（賽事頁按鈕、社團戰績 ✨）全部隱藏。後端 `aiReportSummary` 與網頁程式保留，要恢復時設定 `window.AI_REPORT_ENABLED = true`（社團戰績 ✨）、`live.js` 的 `canAi` 恢復判斷，並先修好 Gemini 設定（3.8 不支援 thinking minimal，見 PR #85）。下面是原本的規則。
 
 **文字賽報**
 
