@@ -551,7 +551,7 @@ firebase deploy --only database
 
 開局方式的「接龍」一律是 **DUPR 接龍**（`isDupr: true`）。設計與背景見專案知識庫 `claude/待辦_DUPR接龍.md`。
 - **建立：** 選 DUPR 接龍後多一欄「DUPR 社團連結（選填，`duprClubUrl`）」。
-- **建立頁說明文字：** 「報名需要持有 DUPR 號碼，開賽前務必確認」。
+- **建立頁說明文字：** 「報名需要持有 DUPR 號碼，開賽前務必確認。成績不會自動送進 DUPR，賽後由社團負責人上傳彙整檔案。」接龍大廳報名區上方也有同一句灰色小字（避免以為成績會自動進 DUPR）。
 - **報名（接龍大廳）：** 上「LINE 報名」：未登入時是「LINE 登入報名」按鈕；登入後顯示名稱＋DUPR 號碼兩格與「為自己 +1」，**預先填入這個 LINE 帳號上次用的名稱與號碼**（存在 `users/{LINE ID}/duprId`、`duprName`），仍可修改以更正輸入錯的號碼；改號碼時放掉舊號碼的綁定、綁上新號碼。下「手動報名」：名稱＋DUPR 號碼，給沒有 LINE 或臨時加入的人。一般名字輸入框與社團成員快速點選在 DUPR 接龍隱藏。
 - **防冒用：** `dupr_bindings/{DUPR 號碼} = LINE ID`，一個號碼只能綁一個 LINE（規則只允許新增或刪除、不能覆蓋；網頁只刪自己的舊綁定）；手動填的號碼若已綁定 LINE 帳號則擋下。同一場號碼與名稱都不可重複。
 - **資料：** `tournaments/{id}/dupr/{名字key}` = `{ name, id, via: "line"|"manual", uid? }`；名字 key 為 `encodeURIComponent` 後把 `.` 換成 `%2E`。取消報名時一併刪除。
