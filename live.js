@@ -19,7 +19,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261204-7";
+} from "./utils.js?v=20261204-8";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -27,7 +27,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261204-7";
+} from "./scheduler.js?v=20261204-8";
 
 import {
   STATE,
@@ -40,7 +40,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261204-7";
+} from "./globals.js?v=20261204-8";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -435,7 +435,7 @@ function renderLiveUI(data) {
     const i = document.createElement("i");
     i.id = "icon-toggle-live-admin";
     i.setAttribute("data-lucide", name);
-    i.className = "w-3.5 h-3.5 text-emerald-500";
+    i.className = "w-3.5 h-3.5 text-amber-500";
     if (cur) cur.replaceWith(i); else adminBtn.prepend(i);
     if (window.lucide) lucide.createIcons({ root: adminBtn });
   };
