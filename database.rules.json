@@ -131,6 +131,15 @@
           ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{6}$/)"
         }
       }
+    },
+    "dupr_event": {
+      ".read": true,
+      "$tid": {
+        "$name_key": {
+          ".write": true,
+          ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{6}$/)"
+        }
+      }
     }
   }
 }

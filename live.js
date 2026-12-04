@@ -19,7 +19,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261204-15";
+} from "./utils.js?v=20261204-16";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -27,7 +27,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261204-15";
+} from "./scheduler.js?v=20261204-16";
 
 import {
   STATE,
@@ -40,7 +40,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261204-15";
+} from "./globals.js?v=20261204-16";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -827,8 +827,10 @@ window.joinRegistrationFromInput = joinRegistrationFromInput;
 
 // ----------------------------------------------------
 // DUPR 賽後匯出：賽事結束後填每位選手的 DUPR 號碼 → 核對 → 下載 DUPR「Import Matches」CSV
-// 號碼只存在社團底下：club_dupr/{社團key}/{名字key}（同社團共用，下次自動帶入，仍可修改）
-// 臨打不存：沒有社團時名字太常見（Jason、Kevin…），存了也對不到同一個人
+// 號碼存放：
+//   dupr_event/{賽事ID}/{名字key}：這一場的填寫進度（像接龍一樣大家陸續填、按儲存；臨打也有）
+//   club_dupr/{社團key}/{名字key}：社團賽事另外記一份，下一場同社團自動帶入（臨打不存，名字太常見）
+// 帶入順序：這場存過的 > 同社團存過的 > 空白；都可以修改
 // ----------------------------------------------------
 function duprKey(name) {
   return encodeURIComponent(name).replace(/\./g, "%2E");
@@ -892,12 +894,13 @@ async function openDuprExport() {
   const names = [];
   games.forEach(g => [...g.blue, ...g.red].forEach(p => { if (!names.includes(p)) names.push(p); }));
   const club = (tData.clubName || "").trim();
-  let clubIds = {};
-  if (STATE.db && club) {
-    try { clubIds = (await get(ref(STATE.db, `club_dupr/${encodeClubKey(club)}`))).val() || {}; } catch (e) { }
+  let eventIds = {}, clubIds = {};
+  if (STATE.db) {
+    try { eventIds = (await get(ref(STATE.db, `dupr_event/${tData.id}`))).val() || {}; } catch (e) { }
+    if (club) { try { clubIds = (await get(ref(STATE.db, `club_dupr/${encodeClubKey(club)}`))).val() || {}; } catch (e) { } }
   }
   const ids = {};
-  names.forEach(n => { const k = duprKey(n); ids[n] = clubIds[k] || ""; });
+  names.forEach(n => { const k = duprKey(n); ids[n] = eventIds[k] || clubIds[k] || ""; });
   // DUPR 上傳設定（只在這個視窗裡調整，不影響建立賽事與比賽流程）
   let d0 = new Date(tData.completedAt || tData.startedAt || tData.createdAt || Date.now());
   if (isNaN(d0.getTime()) || d0.getTime() > Date.now()) d0 = new Date();
@@ -971,8 +974,8 @@ function renderDuprModal() {
             <span id="dupr-id-tip-${i}" class="w-16 shrink-0 text-[10px] text-rose-500"></span>
           </div>`).join("")}
         <p class="text-[11px] sub-text">${club
-          ? (isZh ? `按「儲存號碼」會記在「${escapeHTML(club)}」，大家可以各自填好儲存，之後打開會自動帶入（仍可修改）。` : `"Save IDs" keeps them for "${escapeHTML(club)}". Everyone can fill in and save; they're filled in next time (still editable).`)
-          : (isZh ? "臨打賽事不會記住號碼，每次都要重新填。" : "Drop-in events don't save IDs; enter them each time.")}</p>
+          ? (isZh ? `大家可以陸續填自己的號碼按「儲存號碼」，填好後再下載。也會記在「${escapeHTML(club)}」，下一場自動帶入（仍可修改）。` : `Everyone can fill in their own ID and tap "Save IDs", then download when done. IDs are also kept for "${escapeHTML(club)}" for next time (still editable).`)
+          : (isZh ? "大家可以陸續填自己的號碼按「儲存號碼」，填好後再下載。" : "Everyone can fill in their own ID and tap \"Save IDs\", then download when done.")}</p>
       </div>
       <div class="space-y-1">
         <div class="text-xs font-bold" id="dupr-export-summary"></div>
@@ -986,7 +989,7 @@ function renderDuprModal() {
         <button type="button" onclick="openDuprInBrowser()" class="w-full py-2 card-inner border rounded-xl text-xs font-bold active:scale-95 transition">${isZh ? "用手機瀏覽器開啟" : "Open in browser"}</button>
       </div>
       <div class="flex gap-2">
-        ${club ? `<button type="button" id="dupr-export-save" onclick="saveDuprIds()" class="flex-1 py-2.5 card-inner border rounded-xl text-xs font-bold hover:border-emerald-500/50 active:scale-95 transition">${isZh ? "儲存號碼" : "Save IDs"}</button>` : ""}
+        <button type="button" id="dupr-export-save" onclick="saveDuprIds()" class="flex-1 py-2.5 card-inner border rounded-xl text-xs font-bold hover:border-emerald-500/50 active:scale-95 transition">${isZh ? "儲存號碼" : "Save IDs"}</button>
         <button type="button" id="dupr-export-download" onclick="downloadDuprCsv()" class="flex-1 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold rounded-xl text-xs shadow-sm active:scale-95 transition">${isZh ? "下載 CSV" : "Download CSV"}</button>
       </div>
     </div>`;
@@ -1089,18 +1092,21 @@ function duprCheckIds() {
   return dupIds;
 }
 
-// 把填好的號碼存到社團（只寫有填的，不會清掉別人存過的）；回傳存了幾位，失敗回傳 -1
-async function duprSaveToClub(dupIds) {
+// 把填好的號碼存到「這一場」（臨打也存），社團賽事另外記到社團；只寫有填的，不會清掉別人存過的
+// 回傳存了幾位，失敗回傳 -1
+async function duprSaveIds(dupIds) {
   const tData = STATE.tournamentData;
-  const club = (tData && tData.clubName || "").trim();
-  if (!STATE.db || !club || !_duprState) return 0;
+  if (!STATE.db || !tData || !_duprState) return 0;
+  const club = (tData.clubName || "").trim();
   const { ids, names } = _duprState;
   const updates = {};
+  let count = 0;
   names.forEach(n => {
     if (!isValidDuprId(ids[n]) || dupIds.has(ids[n])) return;
-    updates[`club_dupr/${encodeClubKey(club)}/${duprKey(n)}`] = ids[n];
+    updates[`dupr_event/${tData.id}/${duprKey(n)}`] = ids[n];
+    if (club) updates[`club_dupr/${encodeClubKey(club)}/${duprKey(n)}`] = ids[n];
+    count++;
   });
-  const count = Object.keys(updates).length;
   if (!count) return 0;
   try { await update(ref(STATE.db), updates); return count; }
   catch (e) { console.error("儲存 DUPR 號碼失敗:", e); return -1; }
@@ -1114,11 +1120,11 @@ async function saveDuprIds() {
   if (!dupIds) return;
   const btn = document.getElementById("dupr-export-save");
   if (btn) btn.disabled = true;
-  const n = await duprSaveToClub(dupIds);
+  const n = await duprSaveIds(dupIds);
   if (btn) btn.disabled = false;
   if (n < 0) duprMsg(isZh ? "儲存失敗，請稍後再試" : "Save failed, please try again", true);
   else if (n === 0) duprMsg(isZh ? "還沒有填任何號碼" : "No IDs entered yet", true);
-  else duprMsg(isZh ? `已儲存 ${n} 位選手的號碼，之後打開會自動帶入` : `Saved ${n} IDs; they'll be filled in next time`, false);
+  else duprMsg(isZh ? `已儲存 ${n} 位選手的號碼（共 ${_duprState.names.length} 位），其他人可以接著填` : `Saved ${n} of ${_duprState.names.length} IDs; others can keep filling in`, false);
 }
 window.saveDuprIds = saveDuprIds;
 
@@ -1146,8 +1152,8 @@ async function downloadDuprCsv() {
   }
   const dupIds = duprCheckIds();
   if (!dupIds) return;
-  // 下載時也順便把號碼存到社團（臨打不存）
-  if (await duprSaveToClub(dupIds) < 0) {
+  // 下載時也順便儲存
+  if (await duprSaveIds(dupIds) < 0) {
     showToast(isZh ? "號碼儲存失敗，但仍會產生檔案" : "Could not save IDs; the file will still be created", "warning");
   }
 
