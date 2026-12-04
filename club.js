@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261204-20";
+import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261204-21";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -26,7 +26,7 @@ import {
   openLineLoginPromptModal,
   addUserClubToFirebase,
   populateCreateClubSelect
-} from "./globals.js?v=20261204-20";
+} from "./globals.js?v=20261204-21";
 
 const isTransientPlayer = (name) => {
   if (typeof window !== "undefined" && typeof window.isTransientPlayer === "function") {
@@ -603,6 +603,7 @@ const isTransientPlayer = (name) => {
                   <span class="text-xs sm:text-sm font-bold truncate group-hover:text-teal-600 dark:group-hover:text-teal-400 transition">${escapeHTML(c)}</span>
                   ${isMyClub ? `<span class="text-[10px] px-1.5 py-0.2 rounded font-bold bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20 shrink-0">${isZh ? '我的社團' : 'Joined'}</span>` : ''}
                   ${isPriv ? `<span class="text-[10px] px-1 py-0.2 rounded font-medium bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 shrink-0">${isZh ? '隱藏社團' : 'Hidden club'}</span>` : ''}
+                  ${getClubDuprUrl(c) ? `<span class="text-[10px] px-1 py-0.2 rounded font-bold bg-blue-500/10 text-blue-600 border shrink-0" style="border-color:rgba(59,130,246,.25)">DUPR</span>` : ''}
                 </div>
                 <div class="flex items-center gap-2 text-[10px] sub-text mt-0.5">
                   <span>👥 ${memberCount} ${isZh ? '成員' : 'members'}</span>
@@ -658,6 +659,8 @@ const isTransientPlayer = (name) => {
       }
       const creatorInput = document.getElementById("modal-create-club-creator");
       if (creatorInput) creatorInput.value = "";
+      const duprInputNew = document.getElementById("modal-create-club-dupr");
+      if (duprInputNew) duprInputNew.value = "";
       if (submitTextEl) submitTextEl.innerText = isZh ? "確認建立" : "Create";
       const submitIconEl = document.getElementById("modal-create-club-submit-icon");
       if (submitIconEl) submitIconEl.setAttribute("data-lucide", "plus");
@@ -714,6 +717,8 @@ const isTransientPlayer = (name) => {
       }
       const creatorInput = document.getElementById("modal-create-club-creator");
       if (creatorInput) creatorInput.value = (meta && meta.creator) ? meta.creator : "";
+      const duprInputEdit = document.getElementById("modal-create-club-dupr");
+      if (duprInputEdit) duprInputEdit.value = (meta && meta.duprUrl) ? meta.duprUrl : "";
       if (descInput) {
         descInput.value = (meta && meta.description) ? meta.description : "";
         descInput.placeholder = isZh ? "上限200字" : "Max 200 characters";
@@ -774,6 +779,36 @@ const isTransientPlayer = (name) => {
     }
     window.setModalClubPrivacy = setModalClubPrivacy;
 
+    // DUPR 社團連結：從貼上的文字（可整段邀請訊息）找出 dashboard.dupr.com/dashboard/club/{編號}，統一成 /info 網址
+    // 回傳：網址字串；空白回傳 ""；格式不對回傳 null
+    function normalizeDuprClubUrl(text) {
+      const raw = (text || "").trim();
+      if (!raw) return "";
+      const m = raw.match(/dashboard\.dupr\.com\/dashboard\/club\/(\d{1,20})/i);
+      return m ? `https://dashboard.dupr.com/dashboard/club/${m[1]}/info` : null;
+    }
+    function getClubDuprUrl(clubName) {
+      if (!clubName) return "";
+      const key = encodeClubKey(clubName);
+      const meta = (STATE.clubsMetadataMap && (STATE.clubsMetadataMap[key] || STATE.clubsMetadataMap[clubName])) || null;
+      const u = meta && typeof meta.duprUrl === "string" ? meta.duprUrl : "";
+      return normalizeDuprClubUrl(u) || "";
+    }
+    window.getClubDuprUrl = getClubDuprUrl;
+    function openClubDuprLink() {
+      const url = getClubDuprUrl(STATE.currentClub);
+      if (!url) return;
+      // 在 LINE 裡改用手機瀏覽器開，有裝 DUPR App 的手機比較有機會直接跳到 App
+      try {
+        if (window.liff && typeof liff.isInClient === "function" && liff.isInClient()) {
+          liff.openWindow({ url, external: true });
+          return;
+        }
+      } catch (e) { /* 改用下面的方式 */ }
+      window.open(url, "_blank", "noopener");
+    }
+    window.openClubDuprLink = openClubDuprLink;
+
     function isClubPrivate(clubName) {
       if (!clubName || !clubName.trim()) return false;
       const safeKey = encodeClubKey(clubName);
@@ -801,6 +836,11 @@ const isTransientPlayer = (name) => {
       const description = descInput ? descInput.value.trim() : "";
       const creator = (document.getElementById("modal-create-club-creator")?.value || "").trim();
       const isPrivate = document.getElementById("modal-club-is-private")?.value === "true";
+      const duprUrl = normalizeDuprClubUrl(document.getElementById("modal-create-club-dupr")?.value);
+      if (duprUrl === null) {
+        showToast(isZh ? "DUPR 連結格式不對，請貼上 DUPR 的社團邀請連結" : "Please paste a DUPR club invite link", "warning");
+        return;
+      }
 
       // ==================== MODE: EDIT EXISTING CLUB ====================
       if (STATE.modalClubMode === "edit") {
@@ -851,8 +891,10 @@ const isTransientPlayer = (name) => {
           hasPassword: hasPassword,
           description: description,
           creator: creator,
+          duprUrl: duprUrl,
           updatedAt: Date.now()
         };
+        if (!duprUrl) delete metaObj.duprUrl;
 
         // 有密碼但這次瀏覽還沒輸入過（例如剛從建立賽事進來），先請使用者輸入一次
         if (hasPassword && !getClubCredential(clubName)) {
@@ -862,7 +904,7 @@ const isTransientPlayer = (name) => {
           const res = await fetch(`${FUNCTIONS_BASE_URL}/updateClubMeta`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ clubName, credential: getClubCredential(clubName), description, isPrivate, creator })
+            body: JSON.stringify({ clubName, credential: getClubCredential(clubName), description, isPrivate, creator, duprUrl })
           });
           const data = await res.json().catch(() => ({}));
           if (!res.ok || !data.ok) {
@@ -977,6 +1019,7 @@ const isTransientPlayer = (name) => {
         createdAt: Date.now()
       };
       if (creator) metaObj.creator = creator;
+      if (duprUrl) metaObj.duprUrl = duprUrl;
       if (STATE.db) {
         try {
           await set(ref(STATE.db, `clubs_metadata/${safeKey}`), metaObj);
@@ -1823,6 +1866,15 @@ const isTransientPlayer = (name) => {
         const creator = (meta && meta.creator && String(meta.creator).trim()) || "";
         creatorEl.innerText = creator ? (isZh ? `創建人：${creator}` : `Creator: ${creator}`) : "";
         creatorEl.classList.toggle("hidden", !creator);
+      }
+      // 加入社團的人才看得到「加入 DUPR 社團」按鈕
+      const duprBtn = document.getElementById("btn-club-info-dupr");
+      if (duprBtn) {
+        const joined = (Array.isArray(STATE.myClubs) ? STATE.myClubs : []).map(c => (c || "").trim()).includes(name.trim());
+        const show = !!(joined && meta && normalizeDuprClubUrl(meta.duprUrl));
+        duprBtn.classList.toggle("hidden", !show);
+        duprBtn.classList.toggle("flex", show);
+        if (show) lucide.createIcons({ root: duprBtn });
       }
     }
     window.renderClubInfoTab = renderClubInfoTab;

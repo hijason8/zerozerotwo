@@ -399,6 +399,7 @@
 | `isPrivate` | 布林 | 是否為隱藏社團 |
 | `hasPassword` | 布林 | 是否有密碼（必須跟 `club_passwords` 一致） |
 | `code` | 5 碼字串 | 社團短代碼（只能寫一次） |
+| `duprUrl` | 字串 | DUPR 社團連結（選填），格式 `https://dashboard.dupr.com/dashboard/club/{數字}/info` |
 | `createdAt`、`updatedAt` | 數字 | 毫秒時間 |
 
 ### 7.5 其他節點
@@ -439,7 +440,7 @@ firebase deploy --only database
 | `generateSchedule` | 平均模式排賽（失敗時網頁改用 `scheduler.js` 備援） | 公開 |
 | `verifyClubPassword` | 驗證社團密碼 | 公開；錯 10 次鎖 15 分鐘 |
 | `manageClubPassword` | 設定、移除、搬移社團密碼 | 有密碼的社團需原密碼或管理員 PIN |
-| `updateClubMeta` | 修改社團簡介、公開設定、創建人 | 有密碼的社團需密碼 |
+| `updateClubMeta` | 修改社團簡介、公開設定、創建人、DUPR 社團連結 | 有密碼的社團需密碼 |
 | `renameClub` | 社團自助改名：一次搬移賽事、成員、所有會員的社團清單、密碼、簡介、短代碼，並寫入改名紀錄 | 有密碼的社團需密碼；沒密碼直接改 |
 | `verifyAdminPin` | 驗證管理員 PIN | 錯 10 次鎖 15 分鐘 |
 | `adminClubAction` | 管理員改名／刪除社團（與 `renameClub` 共用搬移流程） | 管理員 PIN |
@@ -493,6 +494,10 @@ firebase deploy --only database
 
 - **建立：** 名稱上限 12 字；可設密碼、創建人、簡介、公開或隱藏。
 - **加入社團：** 只是把社團加進自己的清單（`users/.../myClubs`），讓社團賽事出現在「我的關注」。退出不會刪任何戰績。
+- **DUPR 社團連結（選填）：** 建立／編輯社團時可貼 DUPR 社團邀請連結（整段邀請訊息也可以，程式會找出 `dashboard.dupr.com/dashboard/club/{編號}` 並統一成 `/info` 網址；格式不對會提示）。存在 `clubs_metadata/{社團key}/duprUrl`。用途：讓選手從這裡連過去加入 DUPR 社團，之後社團負責人才能上傳 CSV 成績。
+  - 探索社團列表：有連結的社團名稱旁顯示藍色「DUPR」小標籤。
+  - 社團頁「社團」分頁：**已加入這個社團的人**才看到「加入 DUPR 社團」按鈕；在 LINE 裡用手機瀏覽器開（`liff.openWindow` external），有裝 DUPR App 的手機可能直接跳到 App（由 DUPR 決定）。
+  - 社團改名時連結與 `club_dupr` 號碼一起搬到新名稱。
 - **隱藏社團：** 不出現在探索列表，只能用社團連結進入；看比賽一樣不需要密碼。
 - **改名：** 社團頁「編輯社團」直接改。有密碼要輸入密碼，沒密碼直接改。舊連結自動轉到新名。
 - **社團密碼保護的範圍：** 名稱、創建人、簡介、公開設定、密碼本身。**不包含任何賽事操作。**
