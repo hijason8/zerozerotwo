@@ -533,6 +533,9 @@ CLUB_DESC_MAX = 200
 CLUB_CREATOR_MAX = 20
 
 
+DUPR_CLUB_URL_RE = re.compile(r"^https://dashboard\.dupr\.com/dashboard/club/\d{1,20}/info$")
+
+
 @https_fn.on_request(cors=CORS_CONFIG, invoker="public")
 def updateClubMeta(req: https_fn.Request) -> https_fn.Response:
     def _resp(payload: dict, status: int = 200) -> https_fn.Response:
@@ -547,6 +550,7 @@ def updateClubMeta(req: https_fn.Request) -> https_fn.Response:
     description = body.get("description", None)
     is_private = body.get("isPrivate", None)
     creator = body.get("creator", None)
+    dupr_url = body.get("duprUrl", None)
 
     if not club_name or len(club_name) > 40:
         return _resp({"ok": False, "error": "參數錯誤"}, 400)
@@ -556,6 +560,12 @@ def updateClubMeta(req: https_fn.Request) -> https_fn.Response:
         return _resp({"ok": False, "error": "參數錯誤"}, 400)
     if creator is not None and (not isinstance(creator, str) or len(creator.strip()) > CLUB_CREATOR_MAX):
         return _resp({"ok": False, "error": f"創建人不可超過 {CLUB_CREATOR_MAX} 字"}, 400)
+    if dupr_url is not None:
+        if not isinstance(dupr_url, str):
+            return _resp({"ok": False, "error": "參數錯誤"}, 400)
+        dupr_url = dupr_url.strip()
+        if dupr_url and not DUPR_CLUB_URL_RE.match(dupr_url):
+            return _resp({"ok": False, "error": "DUPR 連結格式不對"}, 400)
 
     if _is_rate_limited(req, "club"):
         return _too_many_attempts()
@@ -578,11 +588,14 @@ def updateClubMeta(req: https_fn.Request) -> https_fn.Response:
             changes["isPrivate"] = is_private
         if creator is not None:
             changes["creator"] = creator.strip()
+        if dupr_url is not None:
+            changes["duprUrl"] = dupr_url or None  # 空白＝移除欄位
         if not existing:
             changes["createdAt"] = _now_ms()
         meta_ref.update(changes)
         _delete_unescaped("clubs_metadata", safe_key)
-        return _resp({"ok": True, "meta": {**existing, **changes}})
+        merged = {k: v for k, v in {**existing, **changes}.items() if v is not None}
+        return _resp({"ok": True, "meta": merged})
     except Exception as err:
         logging.exception(f"[updateClubMeta] 發生例外: {err}")
         return _resp({"ok": False, "error": "Internal Server Error"}, 500)
@@ -670,6 +683,13 @@ def _migrate_club(club_name: str, action: str, new_name: str = "") -> Dict[str, 
         updates[f"clubs_metadata/{new_key}"] = {**base_meta, "hasPassword": bool(stored_hash), "updatedAt": _now_ms()}
     if code and re.fullmatch(r"[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{5}", str(code)):
         updates[f"club_codes/{code}"] = new_key if action == "rename" else None
+
+    # 6.5 DUPR 號碼（club_dupr）跟著社團搬
+    dupr_ids = db.reference(f"/club_dupr/{_p(old_key)}").get()
+    if isinstance(dupr_ids, dict) and dupr_ids:
+        updates[f"club_dupr/{old_key}"] = None
+        if action == "rename":
+            updates[f"club_dupr/{new_key}"] = dupr_ids
 
     # 7. 改名紀錄：舊的 ?club=舊名 連結還能找到新名字（連續改名時，更早的舊名也指向最新名字）
     renames = db.reference("/club_renames").get() or {}

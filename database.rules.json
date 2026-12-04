@@ -70,6 +70,9 @@
           ".write": "!data.exists() && root.child('club_codes').child(newData.val()).val() === $club_key",
           ".validate": "newData.isString() && newData.val().matches(/^[23456789ABCDEFGHJKLMNPQRSTUVWXYZ]{5}$/)"
         },
+        "duprUrl": {
+          ".validate": "newData.isString() && newData.val().matches(/^https:\\/\\/dashboard\\.dupr\\.com\\/dashboard\\/club\\/[0-9]{1,20}\\/info$/)"
+        },
         "$other": {
           ".validate": false
         }
