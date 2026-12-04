@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261203-9";
+import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261204-13";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -26,7 +26,7 @@ import {
   openLineLoginPromptModal,
   addUserClubToFirebase,
   populateCreateClubSelect
-} from "./globals.js?v=20261203-9";
+} from "./globals.js?v=20261204-13";
 
 const isTransientPlayer = (name) => {
   if (typeof window !== "undefined" && typeof window.isTransientPlayer === "function") {
@@ -2559,7 +2559,7 @@ const isTransientPlayer = (name) => {
               <button onclick="copyTournamentReport('${escapeJsAttr(tData.id)}')" class="px-3 py-2.5 card-inner border sub-text hover:text-blue-500 hover:border-blue-500/40 font-bold rounded-xl text-xs transition flex items-center justify-center gap-1 active:scale-95 shadow-sm" title="${t("copyReportBtn")}">
                 <i data-lucide="file-text" class="w-3.5 h-3.5 text-blue-500"></i>
               </button>
-              ${hasScoredGame(tData) ? `<button data-ai-report-btn onclick="generateAiReport('${escapeJsAttr(tData.id)}')" class="px-3 py-2.5 card-inner border sub-text hover:text-emerald-500 hover:border-emerald-500/40 font-bold rounded-xl text-xs transition flex items-center justify-center gap-1 active:scale-95 shadow-sm" title="${t("aiReportBtn")}">
+              ${(window.AI_REPORT_ENABLED === true && hasScoredGame(tData)) ? `<button data-ai-report-btn onclick="generateAiReport('${escapeJsAttr(tData.id)}')" class="px-3 py-2.5 card-inner border sub-text hover:text-emerald-500 hover:border-emerald-500/40 font-bold rounded-xl text-xs transition flex items-center justify-center gap-1 active:scale-95 shadow-sm" title="${t("aiReportBtn")}">
                 <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-500"></i>
               </button>` : ""}
               <button onclick="enterTournament('${escapeJsAttr(tData.id)}')" class="px-3 py-2.5 card-inner border sub-text hover:text-emerald-500 hover:border-emerald-500/40 font-bold rounded-xl text-xs transition flex items-center justify-center gap-1 active:scale-95 shadow-sm" title="${t("enterTournament")}">
@@ -2668,7 +2668,8 @@ const isTransientPlayer = (name) => {
       report += info + "\n";
       const statusLabel = isRegistering ? (isZh ? "報名中" : "Sign-up") : (isFinishedT ? (isZh ? "已結束" : "Finished") : (isZh ? "進行中" : "In progress"));
       let status = isZh ? `狀態：${statusLabel}｜${unitStr}` : `Status: ${statusLabel} | ${unitStr}`;
-      if (isRegistering && tData.maxPlayers) status += isZh ? `（上限 ${tData.maxPlayers}）` : ` (max ${tData.maxPlayers})`;
+      // 沒填人數上限時系統預設 100，不顯示
+      if (isRegistering && tData.maxPlayers && Number(tData.maxPlayers) !== 100) status += isZh ? `（上限 ${tData.maxPlayers}）` : ` (max ${tData.maxPlayers})`;
       if (!isRegistering) status += isZh ? `｜完賽 ${completedCount} / 共 ${totalMatches} 局` : ` | ${completedCount} / ${totalMatches} played`;
       if (!isRegistering && voidedCount > 0) status += isZh ? `（取消 ${voidedCount}）` : ` (${voidedCount} voided)`;
       report += status + "\n" + line + "\n";
@@ -2754,6 +2755,7 @@ const isTransientPlayer = (name) => {
       });
     }
 
+    // AI 賽評暫停：Gemini 免費版常無法使用、體驗不好；網頁入口全部隱藏（window.AI_REPORT_ENABLED 未設為 true），後端與程式保留
     async function generateAiReport(tId) {
       if (_aiReportBusy) return;
       const r = buildTournamentReport(tId);
