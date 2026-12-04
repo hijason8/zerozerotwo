@@ -581,6 +581,11 @@ def updateClubMeta(req: https_fn.Request) -> https_fn.Response:
         existing = meta_ref.get() or {}
         if not isinstance(existing, dict):
             existing = {}
+        # 已改名的舊社團不能再寫回（避免從舊畫面儲存時把舊社團「復活」）
+        if not existing:
+            renamed_to = db.reference(f"/club_renames/{_p(safe_key)}").get()
+            if isinstance(renamed_to, str) and renamed_to:
+                return _resp({"ok": False, "error": f"這個社團已改名為「{renamed_to}」，請重新整理頁面"}, 409)
         changes: Dict[str, Any] = {"hasPassword": bool(stored_hash), "updatedAt": _now_ms()}
         if description is not None:
             changes["description"] = description.strip()
