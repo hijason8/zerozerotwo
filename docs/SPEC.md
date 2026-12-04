@@ -559,6 +559,8 @@ firebase deploy --only database
 - **下載：** 按「儲存號碼並下載 CSV」→ 社團賽事把號碼存到 `club_dupr/{社團key}/{名字key}`（臨打不存，按鈕寫「下載 CSV」） → 下載 `DUPR_{賽事ID}_{日期}.csv`。
 - **固定搭檔：** 隊名用 & ／ + 、 , 等分隔時拆成兩人；拆不出來的局標成人數不對。
 - **CSV 格式：** DUPR「Import Matches」範本 27 欄：`matchType`（D／S）、`event`、`date`（yyyy-MM-dd）、四位選手各三欄（名稱、DuprId、ExternalId 留空）、`teamAGame1`～`teamBGame5`（只填第 1 局）、`location`（上傳設定的地點，可留空）、`scoreType`（RALLY／SIDEOUT）。UTF-8 不加 BOM。欄位來源是第三方工具附的範本；DUPR 官方開發文件確認計分方式只有 RALLY／SIDEOUT、日期格式 yyyy-MM-dd、單次最多 100 局（API）。DUPR 上傳時會標出「Unknown Players」可在畫面上再對應。中文名稱是否可用待實際上傳確認。
+- **LINE 內建瀏覽器：** 無法直接下載檔案。先嘗試手機的「分享」（可存到檔案或傳給自己）；不支援時詢問是否改用手機瀏覽器開啟這場賽事（`liff.openWindow` external），再按一次 DUPR 下載。
+- **訊息顯示：** 錯誤與完成訊息同時顯示在視窗內與右下角提示；提示容器 z-index 9999，蓋在所有對話框之上（原本 z-50 會被後加的對話框擋住，看起來像按了沒反應）。
 - **上傳：** 由 DUPR 社團負責人到 DUPR **網頁版**「Import Matches via CSV」上傳（DUPR 手機 App 不能上傳 CSV）；選手需是該社團成員或受邀選手。我們不代為上傳。
 
 ### 9.7 LINE 整合
