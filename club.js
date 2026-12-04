@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261204-20";
+import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261204-21";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -26,7 +26,7 @@ import {
   openLineLoginPromptModal,
   addUserClubToFirebase,
   populateCreateClubSelect
-} from "./globals.js?v=20261204-20";
+} from "./globals.js?v=20261204-21";
 
 const isTransientPlayer = (name) => {
   if (typeof window !== "undefined" && typeof window.isTransientPlayer === "function") {
@@ -1812,7 +1812,24 @@ const isTransientPlayer = (name) => {
 
       const desc = (meta && meta.description && meta.description.trim()) ? meta.description.trim() : "";
       if (desc) {
-        descEl.innerText = desc;
+        // 簡介裡的網址可以直接點開（例如 DUPR 社團邀請連結）；用 DOM 節點組，不用 innerHTML
+        descEl.textContent = "";
+        desc.split(/(https?:\/\/[^\s<>"'，。、）)】」]+)/).forEach((part, i) => {
+          if (!part) return;
+          if (i % 2 === 1) {
+            const a = document.createElement("a");
+            a.href = part;
+            a.textContent = part;
+            a.target = "_blank";
+            a.rel = "noopener noreferrer";
+            a.className = "text-emerald-600";
+            a.style.textDecoration = "underline";
+            a.style.wordBreak = "break-all";
+            descEl.appendChild(a);
+          } else {
+            descEl.appendChild(document.createTextNode(part));
+          }
+        });
         descEl.className = "text-xs sm:text-sm text-stone-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed";
       } else {
         descEl.innerText = isZh ? "此社團目前尚未填寫簡介說明。" : "No description yet.";
