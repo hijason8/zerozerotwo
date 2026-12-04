@@ -19,7 +19,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261204-17";
+} from "./utils.js?v=20261204-18";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -27,7 +27,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261204-17";
+} from "./scheduler.js?v=20261204-18";
 
 import {
   STATE,
@@ -40,7 +40,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261204-17";
+} from "./globals.js?v=20261204-18";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -1117,7 +1117,7 @@ async function saveDuprIds() {
   if (btn) btn.disabled = false;
   if (n < 0) duprMsg(isZh ? "儲存失敗，請稍後再試" : "Save failed, please try again", true);
   else if (n === 0) duprMsg(isZh ? "還沒有填任何號碼" : "No IDs entered yet", true);
-  else duprMsg(isZh ? `已儲存 ${n} 位選手的號碼（共 ${_duprState.names.length} 位），其他人可以接著填` : `Saved ${n} of ${_duprState.names.length} IDs; others can keep filling in`, false);
+  else { duprMsg("", false); showToast(isZh ? `已儲存 ${n} 位選手` : `Saved ${n} players`, "success"); }
 }
 window.saveDuprIds = saveDuprIds;
 
