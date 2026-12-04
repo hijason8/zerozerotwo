@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261204-21";
+import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261204-22";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -26,7 +26,7 @@ import {
   openLineLoginPromptModal,
   addUserClubToFirebase,
   populateCreateClubSelect
-} from "./globals.js?v=20261204-21";
+} from "./globals.js?v=20261204-22";
 
 const isTransientPlayer = (name) => {
   if (typeof window !== "undefined" && typeof window.isTransientPlayer === "function") {
@@ -3660,6 +3660,14 @@ const isTransientPlayer = (name) => {
 
         if (!STATE.clubsMetadataMap) STATE.clubsMetadataMap = {};
         STATE.clubsMetadataMap[newSafeKey] = existingMeta;
+        delete STATE.clubsMetadataMap[oldSafeKey];
+      }
+      // 記憶體裡也可能用「原始名稱」當 key 存了一份（編輯社團時會寫），一起清掉，否則舊社團會留在列表裡
+      if (STATE.clubsMetadataMap) {
+        if (STATE.clubsMetadataMap[oldName] && !STATE.clubsMetadataMap[newSafeKey]) {
+          STATE.clubsMetadataMap[newSafeKey] = STATE.clubsMetadataMap[oldName];
+        }
+        delete STATE.clubsMetadataMap[oldName];
         delete STATE.clubsMetadataMap[oldSafeKey];
       }
 
