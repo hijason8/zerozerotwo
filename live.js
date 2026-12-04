@@ -19,7 +19,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261204-14";
+} from "./utils.js?v=20261204-15";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -27,7 +27,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261204-14";
+} from "./scheduler.js?v=20261204-15";
 
 import {
   STATE,
@@ -40,7 +40,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261204-14";
+} from "./globals.js?v=20261204-15";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -971,7 +971,7 @@ function renderDuprModal() {
             <span id="dupr-id-tip-${i}" class="w-16 shrink-0 text-[10px] text-rose-500"></span>
           </div>`).join("")}
         <p class="text-[11px] sub-text">${club
-          ? (isZh ? `號碼會記在「${escapeHTML(club)}」，下次自動帶入，仍可修改。` : `IDs are saved for "${escapeHTML(club)}" and filled in next time (still editable).`)
+          ? (isZh ? `按「儲存號碼」會記在「${escapeHTML(club)}」，大家可以各自填好儲存，之後打開會自動帶入（仍可修改）。` : `"Save IDs" keeps them for "${escapeHTML(club)}". Everyone can fill in and save; they're filled in next time (still editable).`)
           : (isZh ? "臨打賽事不會記住號碼，每次都要重新填。" : "Drop-in events don't save IDs; enter them each time.")}</p>
       </div>
       <div class="space-y-1">
@@ -980,9 +980,19 @@ function renderDuprModal() {
       </div>
       <p class="text-[11px] sub-text">${isZh ? "由 DUPR 社團負責人到 DUPR 網頁版「Import Matches via CSV」上傳；選手需是該社團成員或受邀選手。" : "A DUPR club organizer uploads this file on the DUPR website (Import Matches via CSV). Players must be club members or invited."}</p>
       <p id="dupr-export-msg" class="hidden text-xs font-bold text-rose-500"></p>
-      <button type="button" id="dupr-export-download" onclick="downloadDuprCsv()" class="w-full py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold rounded-xl text-xs shadow-sm active:scale-95 transition">${club ? (isZh ? "儲存號碼並下載 CSV" : "Save IDs & download CSV") : (isZh ? "下載 CSV" : "Download CSV")}</button>
+      <div id="dupr-export-line-help" class="hidden text-xs p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 space-y-2">
+        <div class="font-bold">${isZh ? "LINE 內建瀏覽器無法下載檔案" : "LINE's in-app browser can't download files"}</div>
+        <div class="sub-text">${isZh ? "號碼可以先在這裡填好按「儲存號碼」。要下載時，請點右上角「⋯」選「以其他瀏覽器開啟」，或按下面的按鈕，再按一次 DUPR 下載。" : "You can fill in and save IDs here. To download, tap \"⋯\" at the top right and open in your browser, or use the button below, then tap DUPR again."}</div>
+        <button type="button" onclick="openDuprInBrowser()" class="w-full py-2 card-inner border rounded-xl text-xs font-bold active:scale-95 transition">${isZh ? "用手機瀏覽器開啟" : "Open in browser"}</button>
+      </div>
+      <div class="flex gap-2">
+        ${club ? `<button type="button" id="dupr-export-save" onclick="saveDuprIds()" class="flex-1 py-2.5 card-inner border rounded-xl text-xs font-bold hover:border-emerald-500/50 active:scale-95 transition">${isZh ? "儲存號碼" : "Save IDs"}</button>` : ""}
+        <button type="button" id="dupr-export-download" onclick="downloadDuprCsv()" class="flex-1 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold rounded-xl text-xs shadow-sm active:scale-95 transition">${isZh ? "下載 CSV" : "Download CSV"}</button>
+      </div>
     </div>`;
   renderDuprGames();
+  // 在 LINE 裡打開時，一開始就說明下載要改用手機瀏覽器（號碼仍可在這裡填好儲存）
+  if (isLineInAppBrowser()) document.getElementById("dupr-export-line-help")?.classList.remove("hidden");
 }
 window.rerenderDuprExportIfOpen = () => {
   const m = document.getElementById("modal-dupr-export");
@@ -1061,6 +1071,66 @@ function isLineInAppBrowser() {
   return /\bLine\//i.test(navigator.userAgent || "");
 }
 
+// 檢查號碼格式與重複；有問題時在視窗顯示並回傳 null
+function duprCheckIds() {
+  const isZh = STATE.lang === "zh-TW";
+  const { ids, names } = _duprState;
+  const invalid = names.filter(n => ids[n] && !isValidDuprId(ids[n]));
+  if (invalid.length) {
+    duprMsg((isZh ? "號碼要 6 碼英數，請修正：" : "IDs must be 6 letters/digits: ") + invalid.join(isZh ? "、" : ", "), true);
+    return null;
+  }
+  const dupIds = duprDuplicateIds(names, ids);
+  if (dupIds.size) {
+    const who = names.filter(n => dupIds.has(ids[n]));
+    duprMsg((isZh ? "同一個號碼填在不同人身上，請修正：" : "Same ID on different players: ") + who.join(isZh ? "、" : ", "), true);
+    return null;
+  }
+  return dupIds;
+}
+
+// 把填好的號碼存到社團（只寫有填的，不會清掉別人存過的）；回傳存了幾位，失敗回傳 -1
+async function duprSaveToClub(dupIds) {
+  const tData = STATE.tournamentData;
+  const club = (tData && tData.clubName || "").trim();
+  if (!STATE.db || !club || !_duprState) return 0;
+  const { ids, names } = _duprState;
+  const updates = {};
+  names.forEach(n => {
+    if (!isValidDuprId(ids[n]) || dupIds.has(ids[n])) return;
+    updates[`club_dupr/${encodeClubKey(club)}/${duprKey(n)}`] = ids[n];
+  });
+  const count = Object.keys(updates).length;
+  if (!count) return 0;
+  try { await update(ref(STATE.db), updates); return count; }
+  catch (e) { console.error("儲存 DUPR 號碼失敗:", e); return -1; }
+}
+
+async function saveDuprIds() {
+  const tData = STATE.tournamentData;
+  if (!tData || !_duprState || _duprState.tId !== tData.id) return;
+  const isZh = STATE.lang === "zh-TW";
+  const dupIds = duprCheckIds();
+  if (!dupIds) return;
+  const btn = document.getElementById("dupr-export-save");
+  if (btn) btn.disabled = true;
+  const n = await duprSaveToClub(dupIds);
+  if (btn) btn.disabled = false;
+  if (n < 0) duprMsg(isZh ? "儲存失敗，請稍後再試" : "Save failed, please try again", true);
+  else if (n === 0) duprMsg(isZh ? "還沒有填任何號碼" : "No IDs entered yet", true);
+  else duprMsg(isZh ? `已儲存 ${n} 位選手的號碼，之後打開會自動帶入` : `Saved ${n} IDs; they'll be filled in next time`, false);
+}
+window.saveDuprIds = saveDuprIds;
+
+function openDuprInBrowser() {
+  const tData = STATE.tournamentData;
+  if (!tData) return;
+  const url = `${window.location.origin}/?t=${encodeURIComponent(tData.id)}`;
+  if (window.liff && typeof liff.openWindow === "function") liff.openWindow({ url, external: true });
+  else window.open(url, "_blank");
+}
+window.openDuprInBrowser = openDuprInBrowser;
+
 async function downloadDuprCsv() {
   const tData = STATE.tournamentData;
   if (!tData || !_duprState || _duprState.tId !== tData.id) return;
@@ -1074,31 +1144,11 @@ async function downloadDuprCsv() {
     duprMsg(isZh ? "請填活動名稱" : "Please enter an event name", true);
     return;
   }
-  const invalid = names.filter(n => ids[n] && !isValidDuprId(ids[n]));
-  if (invalid.length) {
-    duprMsg((isZh ? "號碼要 6 碼英數，請修正：" : "IDs must be 6 letters/digits: ") + invalid.join(isZh ? "、" : ", "), true);
-    return;
-  }
-  const dupIds = duprDuplicateIds(names, ids);
-  if (dupIds.size) {
-    const who = names.filter(n => dupIds.has(ids[n]));
-    duprMsg((isZh ? "同一個號碼填在不同人身上，請修正：" : "Same ID on different players: ") + who.join(isZh ? "、" : ", "), true);
-    return;
-  }
-  // 儲存號碼：只有社團賽事才存（同社團下次自動帶入）；臨打不存
-  const club = (tData.clubName || "").trim();
-  if (STATE.db && club) {
-    const updates = {};
-    names.forEach(n => {
-      if (!isValidDuprId(ids[n]) || dupIds.has(ids[n])) return;
-      updates[`club_dupr/${encodeClubKey(club)}/${duprKey(n)}`] = ids[n];
-    });
-    if (Object.keys(updates).length) {
-      try { await update(ref(STATE.db), updates); } catch (e) {
-        console.error("儲存 DUPR 號碼失敗:", e);
-        showToast(isZh ? "號碼儲存失敗，但仍會產生檔案" : "Could not save IDs; the file will still be created", "warning");
-      }
-    }
+  const dupIds = duprCheckIds();
+  if (!dupIds) return;
+  // 下載時也順便把號碼存到社團（臨打不存）
+  if (await duprSaveToClub(dupIds) < 0) {
+    showToast(isZh ? "號碼儲存失敗，但仍會產生檔案" : "Could not save IDs; the file will still be created", "warning");
   }
 
   const ok = games.filter(g => !duprGameProblem(g, ids, dupIds));
@@ -1137,27 +1187,11 @@ async function downloadDuprCsv() {
   const fileName = `DUPR_${tData.id}_${date}.csv`;
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
 
-  // LINE 內建瀏覽器擋檔案下載：先試手機的「分享」（可存到檔案、傳給自己），不行就改用手機瀏覽器開啟
+  // LINE 內建瀏覽器無法下載檔案：在視窗裡說明，並提供「用手機瀏覽器開啟」
   if (isLineInAppBrowser()) {
-    try {
-      const file = new File([blob], fileName, { type: "text/csv" });
-      if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        await navigator.share({ files: [file], title: fileName });
-        duprMsg(isZh ? `已產生 ${ok.length} 局的 DUPR 上傳檔` : `Created a DUPR file with ${ok.length} games`, false);
-        return;
-      }
-    } catch (e) {
-      if (e && e.name === "AbortError") return; // 使用者自己取消分享
-    }
-    const url = `${window.location.origin}/?t=${encodeURIComponent(tData.id)}`;
-    if (confirm(isZh
-      ? "LINE 內建瀏覽器無法下載檔案。\n要改用手機瀏覽器（Safari／Chrome）開啟這場賽事嗎？開啟後再按一次 DUPR 下載。"
-      : "LINE's in-app browser can't download files.\nOpen this event in your phone's browser (Safari/Chrome) and download from there?")) {
-      if (window.liff && typeof liff.openWindow === "function") liff.openWindow({ url, external: true });
-      else window.open(url, "_blank");
-    } else {
-      duprMsg(isZh ? "LINE 內建瀏覽器無法下載，請改用手機瀏覽器開啟" : "Please open in your phone's browser to download", true);
-    }
+    const help = document.getElementById("dupr-export-line-help");
+    if (help) help.classList.remove("hidden");
+    duprMsg("", false);
     return;
   }
 
