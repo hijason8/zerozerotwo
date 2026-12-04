@@ -19,7 +19,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261204-10";
+} from "./utils.js?v=20261204-11";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -27,7 +27,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261204-10";
+} from "./scheduler.js?v=20261204-11";
 
 import {
   STATE,
@@ -40,7 +40,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261204-10";
+} from "./globals.js?v=20261204-11";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -908,7 +908,8 @@ async function openDuprExport() {
     date: ymd(d0),
     scoreType: (tData.scoringType && tData.scoringType !== "rally") ? "SIDEOUT" : "RALLY",
     event: (tData.name || "").trim() || "ZeroZeroTwo",
-    location: club
+    // 建立賽事時沒有地點欄位，無法判斷；預設留空，只帶入這支手機上次為同一社團填過的地點
+    location: (() => { try { return localStorage.getItem(`pb_dupr_loc_${club || "_"}`) || ""; } catch (e) { return ""; } })()
   };
   _duprState = { tId: tData.id, games, names, ids, settings, today: ymd(new Date()) };
 
@@ -943,7 +944,7 @@ async function openDuprExport() {
               <option value="SIDEOUT" ${st.scoreType === "SIDEOUT" ? "selected" : ""}>${isZh ? "傳統發球得分（Side-out）" : "Side-out"}</option>
             </select>`),
             row(isZh ? "活動名稱" : "Event", `<input type="text" id="dupr-set-event" maxlength="100" value="${escapeHTML(st.event)}" oninput="onDuprSettingInput()" class="${cls}" />`),
-            row(isZh ? "地點" : "Location", `<input type="text" id="dupr-set-location" maxlength="100" value="${escapeHTML(st.location)}" placeholder="${isZh ? "選填，例如球館名稱" : "Optional"}" oninput="onDuprSettingInput()" class="${cls}" />`)
+            row(isZh ? "地點" : "Location", `<input type="text" id="dupr-set-location" maxlength="100" value="${escapeHTML(st.location)}" placeholder="${isZh ? "選填，場館名稱，例如：樂活匹克球館 板橋館" : "Optional, venue name"}" oninput="onDuprSettingInput()" class="${cls}" />`)
           ].join("");
         })()}
       </div>
@@ -1085,6 +1086,7 @@ async function downloadDuprCsv() {
     "playerB1", "playerB1DuprId", "playerB1ExternalId", "playerB2", "playerB2DuprId", "playerB2ExternalId",
     "teamAGame1", "teamBGame1", "teamAGame2", "teamBGame2", "teamAGame3", "teamBGame3",
     "teamAGame4", "teamBGame4", "teamAGame5", "teamBGame5", "location", "scoreType"];
+  try { safeSetLocal(`pb_dupr_loc_${(tData.clubName || "").trim() || "_"}`, settings.location || ""); } catch (e) { }
   const scoreType = settings.scoreType;
   const eventName = settings.event;
   const location = settings.location;
