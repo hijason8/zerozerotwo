@@ -19,7 +19,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261204-16";
+} from "./utils.js?v=20261204-17";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -27,7 +27,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261204-16";
+} from "./scheduler.js?v=20261204-17";
 
 import {
   STATE,
@@ -40,7 +40,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261204-16";
+} from "./globals.js?v=20261204-17";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -983,19 +983,12 @@ function renderDuprModal() {
       </div>
       <p class="text-[11px] sub-text">${isZh ? "由 DUPR 社團負責人到 DUPR 網頁版「Import Matches via CSV」上傳；選手需是該社團成員或受邀選手。" : "A DUPR club organizer uploads this file on the DUPR website (Import Matches via CSV). Players must be club members or invited."}</p>
       <p id="dupr-export-msg" class="hidden text-xs font-bold text-rose-500"></p>
-      <div id="dupr-export-line-help" class="hidden text-xs p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 space-y-2">
-        <div class="font-bold">${isZh ? "LINE 內建瀏覽器無法下載檔案" : "LINE's in-app browser can't download files"}</div>
-        <div class="sub-text">${isZh ? "號碼可以先在這裡填好按「儲存號碼」。要下載時，請點右上角「⋯」選「以其他瀏覽器開啟」，或按下面的按鈕，再按一次 DUPR 下載。" : "You can fill in and save IDs here. To download, tap \"⋯\" at the top right and open in your browser, or use the button below, then tap DUPR again."}</div>
-        <button type="button" onclick="openDuprInBrowser()" class="w-full py-2 card-inner border rounded-xl text-xs font-bold active:scale-95 transition">${isZh ? "用手機瀏覽器開啟" : "Open in browser"}</button>
-      </div>
       <div class="flex gap-2">
         <button type="button" id="dupr-export-save" onclick="saveDuprIds()" class="flex-1 py-2.5 card-inner border rounded-xl text-xs font-bold hover:border-emerald-500/50 active:scale-95 transition">${isZh ? "儲存號碼" : "Save IDs"}</button>
         <button type="button" id="dupr-export-download" onclick="downloadDuprCsv()" class="flex-1 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold rounded-xl text-xs shadow-sm active:scale-95 transition">${isZh ? "下載 CSV" : "Download CSV"}</button>
       </div>
     </div>`;
   renderDuprGames();
-  // 在 LINE 裡打開時，一開始就說明下載要改用手機瀏覽器（號碼仍可在這裡填好儲存）
-  if (isLineInAppBrowser()) document.getElementById("dupr-export-line-help")?.classList.remove("hidden");
 }
 window.rerenderDuprExportIfOpen = () => {
   const m = document.getElementById("modal-dupr-export");
@@ -1128,15 +1121,6 @@ async function saveDuprIds() {
 }
 window.saveDuprIds = saveDuprIds;
 
-function openDuprInBrowser() {
-  const tData = STATE.tournamentData;
-  if (!tData) return;
-  const url = `${window.location.origin}/?t=${encodeURIComponent(tData.id)}`;
-  if (window.liff && typeof liff.openWindow === "function") liff.openWindow({ url, external: true });
-  else window.open(url, "_blank");
-}
-window.openDuprInBrowser = openDuprInBrowser;
-
 async function downloadDuprCsv() {
   const tData = STATE.tournamentData;
   if (!tData || !_duprState || _duprState.tId !== tData.id) return;
@@ -1193,20 +1177,14 @@ async function downloadDuprCsv() {
   const fileName = `DUPR_${tData.id}_${date}.csv`;
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
 
-  // LINE 內建瀏覽器無法下載檔案：在視窗裡說明，並提供「用手機瀏覽器開啟」
-  if (isLineInAppBrowser()) {
-    const help = document.getElementById("dupr-export-line-help");
-    if (help) help.classList.remove("hidden");
-    duprMsg("", false);
-    return;
-  }
-
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = fileName;
   document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  duprMsg(isZh ? `已下載 ${ok.length} 局的 DUPR 上傳檔` : `Downloaded ${ok.length} games`, false);
+  // LINE 內建瀏覽器下載要等約 10 秒，檔案連結保留久一點
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  if (isLineInAppBrowser()) duprMsg(isZh ? "下載中，請稍候…" : "Downloading, please wait…", false);
+  else duprMsg(isZh ? `已下載 ${ok.length} 局的 DUPR 上傳檔` : `Downloaded ${ok.length} games`, false);
 }
 window.downloadDuprCsv = downloadDuprCsv;
 
