@@ -19,7 +19,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261204-19";
+} from "./utils.js?v=20261204-20";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -27,7 +27,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261204-19";
+} from "./scheduler.js?v=20261204-20";
 
 import {
   STATE,
@@ -40,7 +40,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261204-19";
+} from "./globals.js?v=20261204-20";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -527,6 +527,15 @@ function renderLiveUI(data) {
     const canDupr = !!(td && td.status === "completed" && duprGames(td).length > 0);
     duprBtn.classList.toggle("hidden", !canDupr);
     duprBtn.classList.toggle("flex", canDupr);
+    if (canDupr && _duprAutoOpen) {
+      _duprAutoOpen = false;
+      try {
+        const u = new URL(window.location.href);
+        u.searchParams.delete("dupr"); u.searchParams.delete("openExternalBrowser");
+        window.history.replaceState(window.history.state, "", u.pathname + u.search);
+      } catch (e) { /* 網址整理失敗不影響 */ }
+      setTimeout(() => openDuprExport(), 300);
+    }
   }
 
   // Add Match / Add Player Toolbar (visible if hasAdmin)
@@ -886,6 +895,8 @@ function duprGameProblem(g, ids, dupIds) {
 }
 
 let _duprState = null;
+// 從 LINE 跳到手機瀏覽器時網址帶 dupr=1：賽事載入後自動打開 DUPR 視窗
+let _duprAutoOpen = (() => { try { return new URLSearchParams(window.location.search).get("dupr") === "1"; } catch (e) { return false; } })();
 
 async function openDuprExport() {
   const tData = STATE.tournamentData;
@@ -973,9 +984,6 @@ function renderDuprModal() {
               class="flex-1 min-w-0 input-bg border rounded-lg px-2.5 py-1.5 text-xs focus:border-emerald-500 focus:outline-none" />
             <span id="dupr-id-tip-${i}" class="w-16 shrink-0 text-[10px] text-rose-500"></span>
           </div>`).join("")}
-        <p class="text-[11px] sub-text">${club
-          ? (isZh ? `大家可以陸續填自己的號碼按「儲存號碼」，填好後再下載。也會記在「${escapeHTML(club)}」，下一場自動帶入（仍可修改）。` : `Everyone can fill in their own ID and tap "Save IDs", then download when done. IDs are also kept for "${escapeHTML(club)}" for next time (still editable).`)
-          : (isZh ? "大家可以陸續填自己的號碼按「儲存號碼」，填好後再下載。" : "Everyone can fill in their own ID and tap \"Save IDs\", then download when done.")}</p>
       </div>
       <div class="space-y-1">
         <div class="text-xs font-bold" id="dupr-export-summary"></div>
@@ -983,10 +991,6 @@ function renderDuprModal() {
       </div>
       <p class="text-[11px] sub-text">${isZh ? "由 DUPR 社團負責人到 DUPR 網頁版「Import Matches via CSV」上傳；選手需是該社團成員或受邀選手。" : "A DUPR club organizer uploads this file on the DUPR website (Import Matches via CSV). Players must be club members or invited."}</p>
       <p id="dupr-export-msg" class="hidden text-xs font-bold text-rose-500"></p>
-      <div id="dupr-export-line-help" class="hidden text-xs p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 space-y-2">
-        <div class="font-bold">${isZh ? "LINE 無法下載" : "Can't download in LINE"}</div>
-        <button type="button" onclick="openDuprInBrowser()" class="w-full py-2 card-inner border rounded-xl text-xs font-bold active:scale-95 transition">${isZh ? "用手機瀏覽器開啟" : "Open in browser"}</button>
-      </div>
       <div class="flex gap-2">
         <button type="button" id="dupr-export-save" onclick="saveDuprIds()" class="flex-1 py-2.5 card-inner border rounded-xl text-xs font-bold hover:border-emerald-500/50 active:scale-95 transition">${isZh ? "儲存號碼" : "Save IDs"}</button>
         <button type="button" id="dupr-export-download" onclick="downloadDuprCsv()" class="flex-1 py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold rounded-xl text-xs shadow-sm active:scale-95 transition">${isZh ? "下載 CSV" : "Download CSV"}</button>
@@ -1128,9 +1132,15 @@ window.saveDuprIds = saveDuprIds;
 function openDuprInBrowser() {
   const tData = STATE.tournamentData;
   if (!tData) return;
-  const url = `${window.location.origin}/?t=${encodeURIComponent(tData.id)}`;
-  if (window.liff && typeof liff.openWindow === "function") liff.openWindow({ url, external: true });
-  else window.open(url, "_blank");
+  const url = `${window.location.origin}/?t=${encodeURIComponent(tData.id)}&dupr=1`;
+  // 在 LIFF 裡用 liff.openWindow；一般 LINE 內建瀏覽器加 openExternalBrowser=1，LINE 會改用手機預設瀏覽器開
+  try {
+    if (window.liff && typeof liff.isInClient === "function" && liff.isInClient()) {
+      liff.openWindow({ url, external: true });
+      return;
+    }
+  } catch (e) { /* 改用下面的方式 */ }
+  window.location.href = `${url}&openExternalBrowser=1`;
 }
 window.openDuprInBrowser = openDuprInBrowser;
 
@@ -1190,10 +1200,10 @@ async function downloadDuprCsv() {
   const fileName = `DUPR_${tData.id}_${date}.csv`;
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
 
-  // LINE 內建瀏覽器無法下載檔案（號碼已在上面存好）：只顯示一行說明＋「用手機瀏覽器開啟」
+  // LINE 內建瀏覽器無法下載檔案（號碼已在上面存好）：直接用手機瀏覽器開啟這場，並自動打開 DUPR 視窗
   if (isLineInAppBrowser()) {
     duprMsg("", false);
-    document.getElementById("dupr-export-line-help")?.classList.remove("hidden");
+    openDuprInBrowser();
     return;
   }
 
