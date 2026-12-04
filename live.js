@@ -19,7 +19,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261204-11";
+} from "./utils.js?v=20261204-12";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -27,7 +27,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261204-11";
+} from "./scheduler.js?v=20261204-12";
 
 import {
   STATE,
@@ -40,7 +40,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261204-11";
+} from "./globals.js?v=20261204-12";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -912,6 +912,19 @@ async function openDuprExport() {
     location: (() => { try { return localStorage.getItem(`pb_dupr_loc_${club || "_"}`) || ""; } catch (e) { return ""; } })()
   };
   _duprState = { tId: tData.id, games, names, ids, settings, today: ymd(new Date()) };
+  renderDuprModal();
+  const modalEl = document.getElementById("modal-dupr-export");
+  if (modalEl) modalEl.classList.remove("hidden");
+}
+window.openDuprExport = openDuprExport;
+
+// 畫出 DUPR 視窗（切換中英文時也呼叫，保留已填的設定與號碼）
+function renderDuprModal() {
+  if (!_duprState) return;
+  const tData = STATE.tournamentData;
+  if (!tData || tData.id !== _duprState.tId) return;
+  const { names, ids } = _duprState;
+  const club = (tData.clubName || "").trim();
 
   let modal = document.getElementById("modal-dupr-export");
   if (!modal) {
@@ -944,7 +957,7 @@ async function openDuprExport() {
               <option value="SIDEOUT" ${st.scoreType === "SIDEOUT" ? "selected" : ""}>${isZh ? "傳統發球得分（Side-out）" : "Side-out"}</option>
             </select>`),
             row(isZh ? "活動名稱" : "Event", `<input type="text" id="dupr-set-event" maxlength="100" value="${escapeHTML(st.event)}" oninput="onDuprSettingInput()" class="${cls}" />`),
-            row(isZh ? "地點" : "Location", `<input type="text" id="dupr-set-location" maxlength="100" value="${escapeHTML(st.location)}" placeholder="${isZh ? "選填，場館名稱，例如：樂活匹克球館 板橋館" : "Optional, venue name"}" oninput="onDuprSettingInput()" class="${cls}" />`)
+            row(isZh ? "地點" : "Location", `<input type="text" id="dupr-set-location" maxlength="100" value="${escapeHTML(st.location)}" placeholder="${isZh ? "選填" : "Optional"}" oninput="onDuprSettingInput()" class="${cls}" />`)
           ].join("");
         })()}
       </div>
@@ -953,7 +966,7 @@ async function openDuprExport() {
         ${names.map((n, i) => `
           <div class="flex items-center gap-2">
             <span class="w-24 shrink-0 text-xs truncate">${escapeHTML(n)}</span>
-            <input type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="6 碼" data-dupr-idx="${i}"
+            <input type="text" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="${isZh ? "6 碼" : "6 chars"}" data-dupr-idx="${i}"
               value="${escapeHTML(ids[n])}" oninput="onDuprIdInput(this)"
               style="text-transform:uppercase;font-family:ui-monospace,monospace"
               class="flex-1 min-w-0 input-bg border rounded-lg px-2.5 py-1.5 text-xs focus:border-emerald-500 focus:outline-none" />
@@ -969,9 +982,11 @@ async function openDuprExport() {
       <button type="button" id="dupr-export-download" onclick="downloadDuprCsv()" class="w-full py-2.5 bg-gradient-to-r from-emerald-500 to-teal-600 text-white font-bold rounded-xl text-xs shadow-sm active:scale-95 transition">${isZh ? "儲存號碼並下載 CSV" : "Save IDs & download CSV"}</button>
     </div>`;
   renderDuprGames();
-  modal.classList.remove("hidden");
 }
-window.openDuprExport = openDuprExport;
+window.rerenderDuprExportIfOpen = () => {
+  const m = document.getElementById("modal-dupr-export");
+  if (m && !m.classList.contains("hidden")) { renderDuprModal(); m.classList.remove("hidden"); }
+};
 
 function closeDuprExport() {
   const modal = document.getElementById("modal-dupr-export");
