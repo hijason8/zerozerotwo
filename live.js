@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-8";
+} from "./utils.js?v=20261212-9";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-8";
+} from "./scheduler.js?v=20261212-9";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-8";
+} from "./globals.js?v=20261212-9";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2267,7 +2267,6 @@ function renderMatchesList(matches, hasAdmin = false) {
     else if (sameT && _expanded.id != null && matches.some(x => x.id === _expanded.id)) expandedId = _expanded.id;
     else { const f = matches.find(x => !x.completed && !x.voided); expandedId = f ? f.id : -1; }
   }
-  const teamLine = (team) => `${nameOrTeamCodes(team)}${team && team[1] ? `<span class="codes-hide"> &amp; ${escapeHTML(team[1])}</span>` : ''}`;
 
   const matchesHTML = matches.map((m, idx) => {
     const isDone = m.completed;
@@ -2278,39 +2277,12 @@ function renderMatchesList(matches, hasAdmin = false) {
     const blueWon = isDone && bScore !== null && rScore !== null && bScore > rScore;
     const redWon = isDone && bScore !== null && rScore !== null && rScore > bScore;
 
-    // 操作模式下沒被展開的局：只顯示一行摘要，點一下展開
-    if (hasAdmin && m.id !== expandedId) {
-      const sc = (v) => (v != null ? escapeHTML(v) : '0');
-      const badge = isVoided
-        ? `<span class="px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-600 dark:text-rose-400 font-bold border border-rose-500/20 text-[11px]">${t("voidedBadge")}</span>`
-        : isDone ? `<span class="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold border border-emerald-500/20 text-[11px]">${t("finishedBadge")}</span>` : '';
-      const leftT = flipped ? m.red : m.blue;
-      const rightT = flipped ? m.blue : m.red;
-      const leftC = flipped ? 'text-rose-600 dark:text-rose-400' : 'text-blue-600 dark:text-blue-400';
-      const rightC = flipped ? 'text-blue-600 dark:text-blue-400' : 'text-rose-600 dark:text-rose-400';
-      const leftS = flipped ? m.redScore : m.blueScore;
-      const rightS = flipped ? m.blueScore : m.redScore;
-      return `
-          <div onclick="expandMatchCard(${Number(m.id)})" class="glass-card hover-lift rounded-2xl px-3.5 py-3 border ${isVoided ? 'border-rose-500/30 bg-rose-500/5' : isDone ? 'border-emerald-500/40' : ''} transition cursor-pointer space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs sm:text-sm font-display font-extrabold flex items-center gap-1.5">
-                <span class="w-6 h-6 rounded-lg card-inner text-emerald-600 dark:text-emerald-400 text-xs flex items-center justify-center font-mono border font-black">${Number(m.id)}</span>
-                ${STATE.lang === 'zh-TW' ? `第 ${Number(m.id)} 局` : `Game ${Number(m.id)}`}
-              </span>
-              <span class="flex items-center gap-2">${badge}<i data-lucide="chevron-down" class="w-4 h-4 sub-text"></i></span>
-            </div>
-            <div class="items-center gap-2 text-sm font-bold" style="display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)">
-              <div class="truncate ${leftC}">${teamLine(leftT)}</div>
-              <div class="font-mono font-black text-base sub-text ${isVoided ? 'opacity-50' : ''}">${isVoided ? '—' : `${sc(leftS)} : ${sc(rightS)}`}</div>
-              <div class="truncate text-right ${rightC}">${teamLine(rightT)}</div>
-            </div>
-          </div>
-        `;
-    }
+    // 操作模式下：只有被選到的那一局顯示操作按鈕，其他局顯示成唯讀比分卡（跟觀賽模式一樣），點一下就切換過去
+    const showAdmin = hasAdmin && m.id === expandedId;
 
     // Score display: Editable inputs in Admin Mode with steppers, read-only scoreboard in Viewer Mode
     let scoreHTML = '';
-    if (hasAdmin) {
+    if (showAdmin) {
       // 左右互調只是顯示位置對調（藍隊永遠是藍色），資料不動，所以排名、賽報、DUPR 都不受影響
       const blueSide = `
               <!-- Blue Side -->
@@ -2408,7 +2380,7 @@ function renderMatchesList(matches, hasAdmin = false) {
 
     // Action / Status Footer
     let footerHTML = '';
-    if (hasAdmin) {
+    if (showAdmin) {
       // 已取消的局與已儲存的局相同：「取消」＋「修改」，分數可直接調整後按「修改」恢復
       const showEdit = isDone || isVoided;
       {
@@ -2442,18 +2414,18 @@ function renderMatchesList(matches, hasAdmin = false) {
     }
 
     return `
-          <div class="glass-card hover-lift rounded-2xl p-3.5 sm:p-4 border ${isVoided ? 'border-rose-500/30 bg-rose-500/5' : isDone ? 'border-emerald-500/40 shadow-sm' : ''} transition space-y-3">
+          <div ${(hasAdmin && !showAdmin) ? `onclick="expandMatchCard(${Number(m.id)})" ` : ''}class="glass-card hover-lift rounded-2xl p-3.5 sm:p-4 border ${(hasAdmin && !showAdmin) ? 'cursor-pointer ' : ''}${isVoided ? 'border-rose-500/30 bg-rose-500/5' : isDone ? 'border-emerald-500/40 shadow-sm' : ''} transition space-y-3">
             <!-- Game Header -->
             <div class="flex items-center justify-between">
-              <span ${hasAdmin ? `onclick="collapseMatchCard()" ` : ''}class="text-xs sm:text-sm font-display font-extrabold flex items-center gap-1.5 ${hasAdmin ? 'cursor-pointer' : ''}">
+              <span ${showAdmin ? `onclick="collapseMatchCard()" ` : ''}class="text-xs sm:text-sm font-display font-extrabold flex items-center gap-1.5 ${showAdmin ? 'cursor-pointer' : ''}">
                 <span class="w-6 h-6 rounded-lg card-inner text-emerald-600 dark:text-emerald-400 text-xs flex items-center justify-center font-mono border font-black">${Number(m.id)}</span>
                 ${STATE.lang === 'zh-TW' ? `第 ${Number(m.id)} 局` : `Game ${Number(m.id)}`}
-                ${hasAdmin ? '<i data-lucide="chevron-up" class="w-4 h-4 sub-text"></i>' : ''}
+                ${showAdmin ? '<i data-lucide="chevron-up" class="w-4 h-4 sub-text"></i>' : ''}
               </span>
               ${(!isDone && !isVoided) ? `
               <div class="flex items-center gap-1.5">
-                ${hasAdmin ? `<button type="button" onclick="toggleMatchFlip(${Number(m.id)})" title="${STATE.lang === 'zh-TW' ? '左右互調（換場時按）' : 'Swap sides'}" class="card-inner border rounded-lg px-2 py-1 flex items-center active:scale-95 transition ${flipped ? 'text-emerald-600' : 'sub-text'}"><i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i></button>` : ''}
-                <button type="button" onclick="openTvScreen(${Number(m.id)})" title="${STATE.lang === 'zh-TW' ? '大螢幕' : 'Screen'}" aria-label="${STATE.lang === 'zh-TW' ? '大螢幕' : 'Screen'}" class="card-inner border rounded-lg px-2 py-1 sub-text flex items-center active:scale-95 transition"><i data-lucide="monitor" class="w-3.5 h-3.5"></i></button>
+                ${showAdmin ? `<button type="button" onclick="toggleMatchFlip(${Number(m.id)})" title="${STATE.lang === 'zh-TW' ? '左右互調（換場時按）' : 'Swap sides'}" class="card-inner border rounded-lg px-2 py-1 flex items-center active:scale-95 transition ${flipped ? 'text-emerald-600' : 'sub-text'}"><i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i></button>` : ''}
+                <button type="button" onclick="event.stopPropagation(); openTvScreen(${Number(m.id)})" title="${STATE.lang === 'zh-TW' ? '大螢幕' : 'Screen'}" aria-label="${STATE.lang === 'zh-TW' ? '大螢幕' : 'Screen'}" class="card-inner border rounded-lg px-2 py-1 sub-text flex items-center active:scale-95 transition"><i data-lucide="monitor" class="w-3.5 h-3.5"></i></button>
               </div>` : ''}
             </div>
 
