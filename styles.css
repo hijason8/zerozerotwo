@@ -342,3 +342,11 @@ textarea {
 #tv-screen .tv-btn { border-color: rgba(255,255,255,.4); background: rgba(255,255,255,.08); }
 #tv-screen .tv-btn.finish { background: #10b981; border-color: #10b981; }
 #tv-screen .tv-side { padding-bottom: 14vh; }
+
+/* 手機直拿：整頁「請轉橫」 */
+#tv-screen .tv-rotate { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.5vh; padding: 0 8vw; text-align: center; position: relative; }
+#tv-screen .tv-rotate-x { position: absolute; top: 14px; right: 14px; }
+#tv-screen .tv-rotate-icon { width: 22vw; height: 22vw; max-width: 140px; max-height: 140px; animation: tvRotate 2.4s ease-in-out infinite; }
+#tv-screen .tv-rotate-t { font-size: 24px; font-weight: 900; }
+#tv-screen .tv-rotate-s { font-size: 14px; opacity: .65; line-height: 1.5; }
+@keyframes tvRotate { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
