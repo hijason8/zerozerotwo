@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-9";
+} from "./utils.js?v=20261212-10";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-9";
+} from "./scheduler.js?v=20261212-10";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-9";
+} from "./globals.js?v=20261212-10";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2414,7 +2414,7 @@ function renderMatchesList(matches, hasAdmin = false) {
     }
 
     return `
-          <div ${(hasAdmin && !showAdmin) ? `onclick="expandMatchCard(${Number(m.id)})" ` : ''}class="glass-card hover-lift rounded-2xl p-3.5 sm:p-4 border ${(hasAdmin && !showAdmin) ? 'cursor-pointer ' : ''}${isVoided ? 'border-rose-500/30 bg-rose-500/5' : isDone ? 'border-emerald-500/40 shadow-sm' : ''} transition space-y-3">
+          <div ${(hasAdmin && !showAdmin) ? `onclick="expandMatchCard(${Number(m.id)})" ` : ''}class="glass-card hover-lift rounded-2xl p-3.5 sm:p-4 border ${(hasAdmin && !showAdmin) ? 'cursor-pointer ' : ''}${showAdmin ? '' : isVoided ? 'border-rose-500/30 bg-rose-500/5' : (isDone && !hasAdmin) ? 'border-emerald-500/40 shadow-sm' : ''} transition space-y-3"${showAdmin ? ' style="border:2px solid #10b981;box-shadow:0 0 0 4px rgba(16,185,129,.2),0 12px 28px rgba(16,185,129,.28);transform:translateY(-3px)"' : ''}>
             <!-- Game Header -->
             <div class="flex items-center justify-between">
               <span ${showAdmin ? `onclick="collapseMatchCard()" ` : ''}class="text-xs sm:text-sm font-display font-extrabold flex items-center gap-1.5 ${showAdmin ? 'cursor-pointer' : ''}">
@@ -2422,7 +2422,7 @@ function renderMatchesList(matches, hasAdmin = false) {
                 ${STATE.lang === 'zh-TW' ? `第 ${Number(m.id)} 局` : `Game ${Number(m.id)}`}
                 ${showAdmin ? '<i data-lucide="chevron-up" class="w-4 h-4 sub-text"></i>' : ''}
               </span>
-              ${(!isDone && !isVoided) ? `
+              ${(!isDone && !isVoided && (!hasAdmin || showAdmin)) ? `
               <div class="flex items-center gap-1.5">
                 ${showAdmin ? `<button type="button" onclick="toggleMatchFlip(${Number(m.id)})" title="${STATE.lang === 'zh-TW' ? '左右互調（換場時按）' : 'Swap sides'}" class="card-inner border rounded-lg px-2 py-1 flex items-center active:scale-95 transition ${flipped ? 'text-emerald-600' : 'sub-text'}"><i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i></button>` : ''}
                 <button type="button" onclick="event.stopPropagation(); openTvScreen(${Number(m.id)})" title="${STATE.lang === 'zh-TW' ? '大螢幕' : 'Screen'}" aria-label="${STATE.lang === 'zh-TW' ? '大螢幕' : 'Screen'}" class="card-inner border rounded-lg px-2 py-1 sub-text flex items-center active:scale-95 transition"><i data-lucide="monitor" class="w-3.5 h-3.5"></i></button>
