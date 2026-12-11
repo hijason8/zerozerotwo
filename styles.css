@@ -313,3 +313,10 @@ textarea {
 @media (orientation: portrait) {
   #tv-screen .tv-cbtn { height: 8vh; min-width: 18vw; }
 }
+/* 操作列浮在畫面上，不占版面（隱藏時不影響排版） */
+#tv-screen .tv-wrap { position: relative; }
+#tv-screen .tv-side .tv-step { position: absolute; left: 0; right: 0; bottom: 1.5vh; justify-content: center; }
+#tv-screen .tv-mid { position: absolute; left: 0; right: 0; bottom: 8vh; z-index: 2; }
+#tv-screen .tv-mid .tv-cbtn { box-shadow: 0 0 0 .6vh #0b1220; background-color: #1f2a44; }
+#tv-screen .tv-mid .tv-cbtn.finish { background-color: #10b981; }
+#tv-screen .tv-side { padding-bottom: 14vh; }
