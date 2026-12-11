@@ -328,3 +328,8 @@ textarea {
   #tv-screen .tv-score { font-size: clamp(70px, 17vh, 400px); }
   #tv-screen .tv-mid { bottom: 5vh; }
 }
+/* 操作列與「下一局」同一行：操作時蓋過那行字，不跟比分下面的按鈕打架 */
+#tv-screen .tv-next { min-height: 10vh; display: flex; align-items: center; justify-content: center; transition: opacity .2s; }
+#tv-screen.ctrl-on .tv-next { opacity: 0; }
+#tv-screen .tv-mid { bottom: 1vh !important; align-items: center; }
+#tv-screen .tv-cbtn.ghost, #tv-screen .tv-cbtn.finish { height: 8vh; }
