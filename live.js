@@ -8,7 +8,8 @@ import {
   update,
   remove,
   onValue,
-  runTransaction
+  runTransaction,
+  increment
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
 import {
   escapeHTML,
@@ -19,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261204-21";
+} from "./utils.js?v=20261211-1";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -27,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261204-21";
+} from "./scheduler.js?v=20261211-1";
 
 import {
   STATE,
@@ -40,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261204-21";
+} from "./globals.js?v=20261211-1";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -1793,15 +1794,57 @@ async function completeTournamentAndReturn() {
 }
 window.completeTournamentAndReturn = completeTournamentAndReturn;
 
+// 進行中的局（還沒按「完賽」）：按 +1／−1 立刻同步給所有手機，但不標完賽，所以不影響排名與統計。
+// 已完賽或已作廢的局：只改格子，要按「修改」才會送出（避免手滑改到已算進排名的結果）。
 function stepMatchScore(matchId, side, delta) {
   const input = document.getElementById(`score-${side}-${matchId}`);
   if (!input || input.disabled) return;
-  let val = parseInt(input.value || "0", 10);
-  if (isNaN(val)) val = 0;
-  val = Math.max(0, Math.min(99, val + delta));
+  let prev = parseInt(input.value || "0", 10);
+  if (isNaN(prev)) prev = 0;
+  const val = Math.max(0, Math.min(99, prev + delta));
   input.value = val;
+  if (val === prev) return;
+  syncLiveScore(matchId, side, { delta: val - prev });
 }
 window.stepMatchScore = stepMatchScore;
+
+// 直接在格子裡打數字（進行中的局）：離開格子時同步
+function syncMatchScoreInput(matchId, side) {
+  const input = document.getElementById(`score-${side}-${matchId}`);
+  if (!input) return;
+  let val = parseInt(input.value || "0", 10);
+  if (isNaN(val)) val = 0;
+  val = Math.max(0, Math.min(99, val));
+  input.value = val;
+  syncLiveScore(matchId, side, { value: val });
+}
+window.syncMatchScoreInput = syncMatchScoreInput;
+
+// 把進行中的比分寫進資料庫。加減用資料庫的「累加」（兩支手機同時按 +1 也不會互相蓋掉），直接輸入則寫入該數字。
+async function syncLiveScore(matchId, side, change) {
+  const tObj = STATE.tournamentData;
+  if (!tObj || !Array.isArray(tObj.matches) || !isTournamentAdmin(tObj)) return;
+  const idx = tObj.matches.findIndex(m => m && m.id === matchId);
+  if (idx === -1) return;
+  const m = tObj.matches[idx];
+  if (m.completed || m.voided) return; // 完賽或作廢的局不自動同步
+  const field = side === "blue" ? "blueScore" : "redScore";
+  const cur = m[field] != null ? Number(m[field]) : 0;
+  const next = change.delta != null ? Math.max(0, Math.min(99, cur + change.delta)) : change.value;
+  if (next === cur && m[field] != null) return;
+  // 本機先更新，畫面不用等網路。只動被按的那一邊，另一邊留給另一支手機自己寫，才不會互相蓋掉
+  m[field] = next;
+  saveToLocalTournaments(tObj);
+  if (!STATE.db) return;
+  try {
+    const path = `tournaments/${tObj.id}/matches/${idx}/${field}`;
+    const updates = { [path]: change.delta != null ? increment(change.delta) : next };
+    await update(ref(STATE.db), updates);
+  } catch (e) {
+    console.error("Live score sync error:", e);
+    showToast(STATE.lang === "zh-TW" ? "同步失敗，請檢查網路" : "Sync failed, check your network", "warning");
+  }
+}
 
 // ==================== 參賽代碼（A. 名字） ====================
 // 開打後名單只會在後面新增（不會刪除或重排），所以用名單順序給字母，代號永遠不變。
@@ -1927,7 +1970,7 @@ function renderMatchesList(matches, hasAdmin = false) {
                 <!-- Stepper Controls -->
                 <div class="flex items-center justify-center gap-1.5 pt-1.5">
                   <button type="button" onclick="stepMatchScore(${Number(m.id)}, 'blue', -1)"  class="w-8 h-8 rounded-xl card-inner border flex items-center justify-center text-xs font-black sub-text hover:text-rose-500 hover:border-rose-500/40 active:scale-90 transition select-none shadow-sm">−1</button>
-                  <input type="number" inputmode="numeric" pattern="[0-9]*" min="0" max="99" id="score-blue-${Number(m.id)}"  value="${m.blueScore != null ? escapeHTML(m.blueScore) : ''}" placeholder="0" class="w-14 sm:w-16 input-bg border border-blue-500/40 rounded-xl py-1.5 text-center font-mono text-xl sm:text-2xl font-black focus:outline-none focus:border-blue-400 scoreboard-num shadow-inner" />
+                  <input type="number" inputmode="numeric" pattern="[0-9]*" min="0" max="99" id="score-blue-${Number(m.id)}" ${(!isDone && !isVoided) ? `onchange="syncMatchScoreInput(${Number(m.id)}, 'blue')"` : ''} value="${m.blueScore != null ? escapeHTML(m.blueScore) : ''}" placeholder="0" class="w-14 sm:w-16 input-bg border border-blue-500/40 rounded-xl py-1.5 text-center font-mono text-xl sm:text-2xl font-black focus:outline-none focus:border-blue-400 scoreboard-num shadow-inner" />
                   <button type="button" onclick="stepMatchScore(${Number(m.id)}, 'blue', 1)"  class="w-8 h-8 rounded-xl card-inner border flex items-center justify-center text-xs font-black sub-text hover:text-emerald-500 hover:border-emerald-500/40 active:scale-90 transition select-none shadow-sm">+1</button>
                 </div>
               </div>
@@ -1941,7 +1984,7 @@ function renderMatchesList(matches, hasAdmin = false) {
                 <!-- Stepper Controls -->
                 <div class="flex items-center justify-center gap-1.5 pt-1.5">
                   <button type="button" onclick="stepMatchScore(${Number(m.id)}, 'red', -1)"  class="w-8 h-8 rounded-xl card-inner border flex items-center justify-center text-xs font-black sub-text hover:text-rose-500 hover:border-rose-500/40 active:scale-90 transition select-none shadow-sm">−1</button>
-                  <input type="number" inputmode="numeric" pattern="[0-9]*" min="0" max="99" id="score-red-${Number(m.id)}"  value="${m.redScore != null ? escapeHTML(m.redScore) : ''}" placeholder="0" class="w-14 sm:w-16 input-bg border border-rose-500/40 rounded-xl py-1.5 text-center font-mono text-xl sm:text-2xl font-black focus:outline-none focus:border-rose-400 scoreboard-num shadow-inner" />
+                  <input type="number" inputmode="numeric" pattern="[0-9]*" min="0" max="99" id="score-red-${Number(m.id)}" ${(!isDone && !isVoided) ? `onchange="syncMatchScoreInput(${Number(m.id)}, 'red')"` : ''} value="${m.redScore != null ? escapeHTML(m.redScore) : ''}" placeholder="0" class="w-14 sm:w-16 input-bg border border-rose-500/40 rounded-xl py-1.5 text-center font-mono text-xl sm:text-2xl font-black focus:outline-none focus:border-rose-400 scoreboard-num shadow-inner" />
                   <button type="button" onclick="stepMatchScore(${Number(m.id)}, 'red', 1)"  class="w-8 h-8 rounded-xl card-inner border flex items-center justify-center text-xs font-black sub-text hover:text-emerald-500 hover:border-emerald-500/40 active:scale-90 transition select-none shadow-sm">+1</button>
                 </div>
               </div>
@@ -1952,6 +1995,8 @@ function renderMatchesList(matches, hasAdmin = false) {
       const hasBlueScore = m.blueScore != null;
       const hasRedScore = m.redScore != null;
       const isScored = isDone && hasBlueScore && hasRedScore;
+      // 進行中的局（有人已經在記分、還沒完賽）：比分用藍／紅色清楚顯示，讓場邊的人看得到即時比分
+      const isLive = !isDone && !isVoided && (hasBlueScore || hasRedScore);
 
       scoreHTML = `
             <!-- Teams Grid (Viewer Mode - Digital Scoreboard with Winner Highlight) -->
@@ -1970,7 +2015,7 @@ function renderMatchesList(matches, hasAdmin = false) {
                     ${escapeHTML(m.blue[1])}
                   </div>` : ''}
                 </div>
-                <div class="pt-1 text-center font-mono text-3xl sm:text-4xl font-black scoreboard-num ${blueWon ? 'text-blue-600 dark:text-blue-400 drop-shadow-sm scale-105' : isScored ? 'sub-text opacity-70' : 'sub-text opacity-30'} transition-transform">
+                <div class="pt-1 text-center font-mono text-3xl sm:text-4xl font-black scoreboard-num ${blueWon ? 'text-blue-600 dark:text-blue-400 drop-shadow-sm scale-105' : isLive ? 'text-blue-600 dark:text-blue-400' : isScored ? 'sub-text opacity-70' : 'sub-text opacity-30'} transition-transform">
                   ${hasBlueScore ? escapeHTML(m.blueScore) : '0'}
                 </div>
               </div>
@@ -1989,7 +2034,7 @@ function renderMatchesList(matches, hasAdmin = false) {
                     ${escapeHTML(m.red[1])}
                   </div>` : ''}
                 </div>
-                <div class="pt-1 text-center font-mono text-3xl sm:text-4xl font-black scoreboard-num ${redWon ? 'text-rose-600 dark:text-rose-400 drop-shadow-sm scale-105' : isScored ? 'sub-text opacity-70' : 'sub-text opacity-30'} transition-transform">
+                <div class="pt-1 text-center font-mono text-3xl sm:text-4xl font-black scoreboard-num ${redWon ? 'text-rose-600 dark:text-rose-400 drop-shadow-sm scale-105' : isLive ? 'text-rose-600 dark:text-rose-400' : isScored ? 'sub-text opacity-70' : 'sub-text opacity-30'} transition-transform">
                   ${hasRedScore ? escapeHTML(m.redScore) : '0'}
                 </div>
               </div>
@@ -2712,8 +2757,8 @@ async function saveMatchScore(matchId) {
   if (blueRaw === "" && redRaw === "") {
     const isZh = (STATE.lang === "zh-TW");
     const confirmMsg = isZh
-      ? "雙方比分皆為 0 : 0，確定要儲存為完賽嗎？"
-      : "Scores are 0 : 0, are you sure you want to save as completed?";
+      ? "雙方比分皆為 0 : 0，確定要完賽嗎？"
+      : "Scores are 0 : 0, finish this game?";
     if (!confirm(confirmMsg)) {
       return;
     }
@@ -2746,7 +2791,7 @@ async function saveMatchScore(matchId) {
   const isZhToast = STATE.lang === "zh-TW";
   if (wasVoided) showToast(isZhToast ? "已恢復賽事" : "Game restored", "success");
   else if (wasSaved) showToast(isZhToast ? "修改完畢" : "Score updated", "success");
-  else showToast(isZhToast ? "儲存完畢" : "Score saved", "success");
+  else showToast(isZhToast ? "本局完賽" : "Game finished", "success");
 
   if (STATE.db) {
     try {
