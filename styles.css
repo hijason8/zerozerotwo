@@ -320,3 +320,11 @@ textarea {
 #tv-screen .tv-mid .tv-cbtn { box-shadow: 0 0 0 .6vh #0b1220; background-color: #1f2a44; }
 #tv-screen .tv-mid .tv-cbtn.finish { background-color: #10b981; }
 #tv-screen .tv-side { padding-bottom: 14vh; }
+@media (orientation: portrait) {
+  #tv-screen .tv-wrap { gap: 1vh; padding: 1.5vh 3vw; }
+  #tv-screen .tv-board { gap: 1.2vh; }
+  #tv-screen .tv-side { gap: .5vh; padding: 1vh 1vw 11vh; overflow: hidden; }
+  #tv-screen .tv-names { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 3vw; font-size: clamp(18px, 3.6vh, 60px); }
+  #tv-screen .tv-score { font-size: clamp(70px, 17vh, 400px); }
+  #tv-screen .tv-mid { bottom: 5vh; }
+}
