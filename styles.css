@@ -293,3 +293,23 @@ textarea {
   #tv-screen .tv-top { grid-template-columns: 1fr auto; }
   #tv-screen .tv-title { display: none; }
 }
+
+/* 大螢幕：操作列平常隱藏，點一下畫面才浮出 */
+#tv-screen .tv-ctrl { opacity: 0; pointer-events: none; transition: opacity .2s; }
+#tv-screen.ctrl-on .tv-ctrl { opacity: 1; pointer-events: auto; }
+#tv-screen .tv-nav { display: flex; gap: 8px; }
+#tv-screen .tv-btn:disabled { opacity: .3; }
+#tv-screen .tv-btns { opacity: .35; }
+#tv-screen.ctrl-on .tv-btns { opacity: 1; }
+#tv-screen .tv-step { display: flex; gap: 2vw; }
+#tv-screen .tv-cbtn { min-width: 14vh; height: 11vh; padding: 0 2vh; border-radius: 2vh; border: 2px solid rgba(255,255,255,.35); background: rgba(255,255,255,.1); color: #fff; font-weight: 900; font-size: clamp(22px, 5vh, 56px); display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+#tv-screen .tv-cbtn:active { transform: scale(.96); }
+#tv-screen .tv-cbtn.plus { background: #fff; color: #0b1220; border-color: #fff; }
+#tv-screen .tv-cbtn.ghost { font-size: clamp(14px, 3vh, 30px); font-weight: 700; }
+#tv-screen .tv-cbtn.finish { background: #10b981; border-color: #10b981; }
+#tv-screen .tv-mid { display: flex; justify-content: center; gap: 3vw; }
+#tv-screen .tv-hint { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; border-radius: 12px; background: #f59e0b; color: #0b1220; font-weight: 700; font-size: 14px; }
+#tv-screen .tv-hint button { border: 0; background: transparent; font-size: 18px; font-weight: 900; color: inherit; }
+@media (orientation: portrait) {
+  #tv-screen .tv-cbtn { height: 8vh; min-width: 18vw; }
+}
