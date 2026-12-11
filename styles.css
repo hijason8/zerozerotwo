@@ -333,3 +333,12 @@ textarea {
 #tv-screen.ctrl-on .tv-next { opacity: 0; }
 #tv-screen .tv-mid { bottom: 1vh !important; align-items: center; }
 #tv-screen .tv-cbtn.ghost, #tv-screen .tv-cbtn.finish { height: 8vh; }
+
+/* 操作按鈕一律直接顯示（不用先點畫面） */
+#tv-screen .tv-ctrl { opacity: 1 !important; pointer-events: auto !important; }
+#tv-screen .tv-btns, #tv-screen.ctrl-on .tv-btns { opacity: 1; }
+#tv-screen .tv-next { min-height: 0; opacity: 1 !important; }
+#tv-screen .tv-btn.finish { background: #10b981; border-color: #10b981; }
+#tv-screen .tv-btn { border-color: rgba(255,255,255,.4); background: rgba(255,255,255,.08); }
+#tv-screen .tv-btn.finish { background: #10b981; border-color: #10b981; }
+#tv-screen .tv-side { padding-bottom: 14vh; }
