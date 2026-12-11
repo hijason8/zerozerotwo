@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-5";
+} from "./utils.js?v=20261212-6";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-5";
+} from "./scheduler.js?v=20261212-6";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-5";
+} from "./globals.js?v=20261212-6";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2398,7 +2398,7 @@ function renderMatchesList(matches, hasAdmin = false) {
               ${(!isDone && !isVoided) ? `
               <div class="flex items-center gap-1.5">
                 ${hasAdmin ? `<button type="button" onclick="toggleMatchFlip(${Number(m.id)})" title="${STATE.lang === 'zh-TW' ? '左右互調（換場時按）' : 'Swap sides'}" class="card-inner border rounded-lg px-2 py-1 flex items-center active:scale-95 transition ${flipped ? 'text-emerald-600' : 'sub-text'}"><i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i></button>` : ''}
-                <button type="button" onclick="openTvScreen(${Number(m.id)})" class="card-inner border rounded-lg px-2 py-1 text-[11px] font-bold sub-text flex items-center gap-1 active:scale-95 transition"><i data-lucide="monitor" class="w-3.5 h-3.5"></i>${STATE.lang === 'zh-TW' ? '大螢幕' : 'Screen'}</button>
+                <button type="button" onclick="openTvScreen(${Number(m.id)})" title="${STATE.lang === 'zh-TW' ? '大螢幕' : 'Screen'}" aria-label="${STATE.lang === 'zh-TW' ? '大螢幕' : 'Screen'}" class="card-inner border rounded-lg px-2 py-1 sub-text flex items-center active:scale-95 transition"><i data-lucide="monitor" class="w-3.5 h-3.5"></i></button>
               </div>` : ''}
             </div>
 
