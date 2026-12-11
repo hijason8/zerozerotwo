@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-7";
+} from "./utils.js?v=20261212-8";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-7";
+} from "./scheduler.js?v=20261212-8";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-7";
+} from "./globals.js?v=20261212-8";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2299,7 +2299,7 @@ function renderMatchesList(matches, hasAdmin = false) {
               </span>
               <span class="flex items-center gap-2">${badge}<i data-lucide="chevron-down" class="w-4 h-4 sub-text"></i></span>
             </div>
-            <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm font-bold">
+            <div class="items-center gap-2 text-sm font-bold" style="display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr)">
               <div class="truncate ${leftC}">${teamLine(leftT)}</div>
               <div class="font-mono font-black text-base sub-text ${isVoided ? 'opacity-50' : ''}">${isVoided ? '—' : `${sc(leftS)} : ${sc(rightS)}`}</div>
               <div class="truncate text-right ${rightC}">${teamLine(rightT)}</div>
