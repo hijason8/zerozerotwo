@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-6";
+} from "./utils.js?v=20261212-7";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-6";
+} from "./scheduler.js?v=20261212-7";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-6";
+} from "./globals.js?v=20261212-7";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2026,6 +2026,7 @@ async function tvFinish() {
   if (idx === -1) return;
   const m = tObj.matches[idx];
   m.blueScore = bs; m.redScore = rs; m.completed = true; m.voided = false;
+  resetExpandedMatch();
   _tv.holdId = null; // 這局是在大螢幕上完賽的，之後正常 8 秒後自動換局
   saveToLocalTournaments(tObj);
   showToast(STATE.lang === "zh-TW" ? "本局完賽" : "Game finished", "success");
@@ -2212,6 +2213,19 @@ function toggleRosterCodes() {
 }
 window.toggleRosterCodes = toggleRosterCodes;
 
+// 操作模式下，賽程列表一次只展開一局（有 −1／+1、取消、完賽），其他局收成一行摘要，點一下才展開。
+// 什麼都沒點時，自動展開排序最前面、還沒打完的那一局；null＝自動，-1＝使用者自己收起、全部不展開。
+const _expanded = { tid: null, id: null };
+function expandMatchCard(matchId) {
+  _expanded.tid = STATE.tournamentData && STATE.tournamentData.id;
+  _expanded.id = matchId;
+  if (STATE.tournamentData) renderLiveUI(STATE.tournamentData);
+}
+function collapseMatchCard() { expandMatchCard(-1); }
+function resetExpandedMatch() { _expanded.id = null; } // 完賽／取消之後，回到「自動展開下一局」
+window.expandMatchCard = expandMatchCard;
+window.collapseMatchCard = collapseMatchCard;
+
 function renderMatchesList(matches, hasAdmin = false) {
   const container = document.getElementById("matches-container");
   const validMatches = (matches || []).filter(m => !m.voided);
@@ -2245,6 +2259,16 @@ function renderMatchesList(matches, hasAdmin = false) {
     return;
   }
 
+  // 操作模式：決定要展開哪一局
+  let expandedId = null;
+  if (hasAdmin) {
+    const sameT = STATE.tournamentData && _expanded.tid === STATE.tournamentData.id;
+    if (sameT && _expanded.id === -1) expandedId = -1;
+    else if (sameT && _expanded.id != null && matches.some(x => x.id === _expanded.id)) expandedId = _expanded.id;
+    else { const f = matches.find(x => !x.completed && !x.voided); expandedId = f ? f.id : -1; }
+  }
+  const teamLine = (team) => `${nameOrTeamCodes(team)}${team && team[1] ? `<span class="codes-hide"> &amp; ${escapeHTML(team[1])}</span>` : ''}`;
+
   const matchesHTML = matches.map((m, idx) => {
     const isDone = m.completed;
     const isVoided = m.voided;
@@ -2253,6 +2277,36 @@ function renderMatchesList(matches, hasAdmin = false) {
     const rScore = m.redScore != null ? Number(m.redScore) : null;
     const blueWon = isDone && bScore !== null && rScore !== null && bScore > rScore;
     const redWon = isDone && bScore !== null && rScore !== null && rScore > bScore;
+
+    // 操作模式下沒被展開的局：只顯示一行摘要，點一下展開
+    if (hasAdmin && m.id !== expandedId) {
+      const sc = (v) => (v != null ? escapeHTML(v) : '0');
+      const badge = isVoided
+        ? `<span class="px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-600 dark:text-rose-400 font-bold border border-rose-500/20 text-[11px]">${t("voidedBadge")}</span>`
+        : isDone ? `<span class="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold border border-emerald-500/20 text-[11px]">${t("finishedBadge")}</span>` : '';
+      const leftT = flipped ? m.red : m.blue;
+      const rightT = flipped ? m.blue : m.red;
+      const leftC = flipped ? 'text-rose-600 dark:text-rose-400' : 'text-blue-600 dark:text-blue-400';
+      const rightC = flipped ? 'text-blue-600 dark:text-blue-400' : 'text-rose-600 dark:text-rose-400';
+      const leftS = flipped ? m.redScore : m.blueScore;
+      const rightS = flipped ? m.blueScore : m.redScore;
+      return `
+          <div onclick="expandMatchCard(${Number(m.id)})" class="glass-card hover-lift rounded-2xl px-3.5 py-3 border ${isVoided ? 'border-rose-500/30 bg-rose-500/5' : isDone ? 'border-emerald-500/40' : ''} transition cursor-pointer space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-xs sm:text-sm font-display font-extrabold flex items-center gap-1.5">
+                <span class="w-6 h-6 rounded-lg card-inner text-emerald-600 dark:text-emerald-400 text-xs flex items-center justify-center font-mono border font-black">${Number(m.id)}</span>
+                ${STATE.lang === 'zh-TW' ? `第 ${Number(m.id)} 局` : `Game ${Number(m.id)}`}
+              </span>
+              <span class="flex items-center gap-2">${badge}<i data-lucide="chevron-down" class="w-4 h-4 sub-text"></i></span>
+            </div>
+            <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm font-bold">
+              <div class="truncate ${leftC}">${teamLine(leftT)}</div>
+              <div class="font-mono font-black text-base sub-text ${isVoided ? 'opacity-50' : ''}">${isVoided ? '—' : `${sc(leftS)} : ${sc(rightS)}`}</div>
+              <div class="truncate text-right ${rightC}">${teamLine(rightT)}</div>
+            </div>
+          </div>
+        `;
+    }
 
     // Score display: Editable inputs in Admin Mode with steppers, read-only scoreboard in Viewer Mode
     let scoreHTML = '';
@@ -2391,9 +2445,10 @@ function renderMatchesList(matches, hasAdmin = false) {
           <div class="glass-card hover-lift rounded-2xl p-3.5 sm:p-4 border ${isVoided ? 'border-rose-500/30 bg-rose-500/5' : isDone ? 'border-emerald-500/40 shadow-sm' : ''} transition space-y-3">
             <!-- Game Header -->
             <div class="flex items-center justify-between">
-              <span class="text-xs sm:text-sm font-display font-extrabold flex items-center gap-1.5">
+              <span ${hasAdmin ? `onclick="collapseMatchCard()" ` : ''}class="text-xs sm:text-sm font-display font-extrabold flex items-center gap-1.5 ${hasAdmin ? 'cursor-pointer' : ''}">
                 <span class="w-6 h-6 rounded-lg card-inner text-emerald-600 dark:text-emerald-400 text-xs flex items-center justify-center font-mono border font-black">${Number(m.id)}</span>
                 ${STATE.lang === 'zh-TW' ? `第 ${Number(m.id)} 局` : `Game ${Number(m.id)}`}
+                ${hasAdmin ? '<i data-lucide="chevron-up" class="w-4 h-4 sub-text"></i>' : ''}
               </span>
               ${(!isDone && !isVoided) ? `
               <div class="flex items-center gap-1.5">
@@ -2469,6 +2524,7 @@ async function toggleVoidMatch(matchId) {
   match.completed = true;
   match.blueScore = null;
   match.redScore = null;
+  resetExpandedMatch();
 
   saveToLocalTournaments(tData);
   if (STATE.db) {
@@ -3098,6 +3154,7 @@ async function saveMatchScore(matchId) {
   tObj.matches[matchIdx].redScore = redScore;
   tObj.matches[matchIdx].completed = true;
   tObj.matches[matchIdx].voided = false;
+  if (!wasSaved) resetExpandedMatch(); // 第一次完賽／恢復：自動展開下一局；修改已完賽的分數則留在原處
 
   // Always save locally first
   saveToLocalTournaments(tObj);
