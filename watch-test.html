@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>手錶控分測試</title>
+<style>
+body{font-family:-apple-system,"PingFang TC",sans-serif;margin:0;padding:20px;background:#f6f5f0;color:#222;text-align:center}
+h1{font-size:18px;margin:8px 0}
+.row{display:flex;gap:12px;justify-content:center;margin:16px 0}
+.box{flex:1;max-width:160px;border-radius:16px;padding:16px 8px;color:#fff}
+.b{background:#2563eb}.r{background:#dc2626}
+.n{font-size:64px;font-weight:800;line-height:1}
+button{font-size:16px;padding:12px 18px;border-radius:12px;border:1px solid #ccc;background:#fff}
+#start{background:#10b981;color:#fff;border:0;font-weight:700;font-size:18px;padding:14px 28px}
+#log{text-align:left;font:12px/1.6 monospace;background:#fff;border-radius:12px;padding:10px;margin-top:16px;min-height:80px;white-space:pre-wrap}
+p{font-size:13px;color:#555;line-height:1.6}
+</style>
+</head>
+<body>
+<h1>手錶控分測試</h1>
+<p>按「開始」後，在手錶「正在播放」畫面：<br>下一首＝藍＋1　上一首＝紅＋1　播放／暫停＝撤銷上一分</p>
+<button id="start">開始</button>
+<div class="row">
+  <div class="box b"><div>藍</div><div class="n" id="nb">0</div></div>
+  <div class="box r"><div>紅</div><div class="n" id="nr">0</div></div>
+</div>
+<div class="row">
+  <button onclick="hit('b')">藍＋1</button>
+  <button onclick="hit('r')">紅＋1</button>
+  <button onclick="undo()">撤銷</button>
+</div>
+<div id="log">尚未開始</div>
+<script>
+var s={b:0,r:0},hist=[],audio=null,started=false;
+function log(t){var d=new Date(),el=document.getElementById('log');
+  el.textContent=d.toLocaleTimeString()+'  '+t+'\n'+(el.textContent==='尚未開始'?'':el.textContent).split('\n').slice(0,12).join('\n');}
+function art(){try{var c=document.createElement('canvas');c.width=c.height=256;var g=c.getContext('2d');g.fillStyle='#10b981';g.fillRect(0,0,256,256);g.fillStyle='#fff';g.font='bold 120px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('002',128,136);return c.toDataURL('image/png');}catch(e){return '';}}
+var ART=art();
+function show(){document.getElementById('nb').textContent=s.b;document.getElementById('nr').textContent=s.r;
+  if('mediaSession' in navigator){try{navigator.mediaSession.metadata=new MediaMetadata({title:'藍 '+s.b+' : '+s.r+' 紅',artist:'ZeroZeroTwo',album:'手錶控分',artwork:ART?[{src:ART,sizes:'256x256',type:'image/png'}]:[]});navigator.mediaSession.playbackState=(audio&&!audio.paused)?'playing':'paused';}catch(e){}}}
+function hit(k){s[k]++;hist.push(k);show();}
+function undo(){var k=hist.pop();if(k){s[k]--;show();}}
+// 產生 1 秒、人耳聽不到的極小聲音（純靜音有些系統不當成正在播放）
+function makeWav(){var n=80000,b=new ArrayBuffer(44+n*2),v=new DataView(b);
+  function w(o,t){for(var i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i));}
+  w(0,'RIFF');v.setUint32(4,36+n*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,8000,true);v.setUint32(28,16000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,n*2,true);
+  for(var i=0;i<n;i++)v.setInt16(44+i*2,(i%2?6:-6),true);
+  return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));}
+function keepPlaying(){if(audio&&audio.paused)audio.play().catch(function(e){log('播放失敗：'+e.message);});}
+document.getElementById('start').onclick=function(){
+  if(started)return;started=true;
+  audio=new Audio(makeWav());audio.loop=true;audio.volume=0.05;
+  audio.play().then(function(){log('音訊已開始');show();}).catch(function(e){log('音訊無法播放：'+e.message);});
+  ['pause','ended','stalled'].forEach(function(ev){audio.addEventListener(ev,function(){log('音訊事件：'+ev);});});
+  document.addEventListener('visibilitychange',function(){log('頁面'+(document.hidden?'退到背景':'回到前景'));if(!document.hidden)keepPlaying();});
+  if('mediaSession' in navigator){
+    var ms=navigator.mediaSession;
+    function set(a,f){try{ms.setActionHandler(a,f);}catch(e){log('不支援 '+a);}}
+    set('nexttrack',function(){hit('b');log('收到：下一首 → 藍+1');});
+    set('previoustrack',function(){hit('r');log('收到：上一首 → 紅+1');});
+    set('pause',function(){undo();log('收到：暫停 → 撤銷');setTimeout(keepPlaying,50);});
+    set('play',function(){log('收到：播放');keepPlaying();});
+    show();
+  }else{log('這個瀏覽器不支援 Media Session');}
+  this.textContent='已開始';
+};
+</script>
+</body>
+</html>
