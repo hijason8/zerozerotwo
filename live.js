@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-16";
+} from "./utils.js?v=20261212-17";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-16";
+} from "./scheduler.js?v=20261212-17";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-16";
+} from "./globals.js?v=20261212-17";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -1754,10 +1754,8 @@ async function completeTournamentAndReturn() {
   const tData = STATE.tournamentData;
   if (!tData) return;
 
-  if (!isTournamentAdmin(tData)) {
-    showToast(STATE.lang === "zh-TW" ? "請先點擊「進階操作」！" : "Please enable Advanced first!", "warning");
-    return;
-  }
+  // 結束賽事全開放信任制（按下去有確認視窗）；不需要開「進階操作」
+  if (!canScoreTournament(tData)) return;
 
   const uncompletedMatches = (tData.matches || []).filter(m => !m.completed && !m.voided);
   const uncompletedCount = uncompletedMatches.length;
@@ -2394,7 +2392,7 @@ function renderMatchesList(matches, hasAdmin = false, canScore = false) {
   let completionCardHTML = "";
   const isFinished = isTournamentFinished(STATE.tournamentData);
   const allScored = validMatches.length > 0 && validMatches.every(m => m.completed && m.blueScore !== null && m.redScore !== null);
-  if (allScored && !isFinished && hasAdmin) {
+  if (allScored && !isFinished && canScore) {
     const isZh = STATE.lang === "zh-TW";
     completionCardHTML = `
       <div class="glass-card rounded-2xl p-3 sm:p-4 border-2 border-amber-500/60 bg-gradient-to-r from-amber-500/15 via-amber-500/5 to-transparent flex items-center justify-between gap-3 shadow-lg">
