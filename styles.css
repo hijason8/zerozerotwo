@@ -264,3 +264,89 @@ textarea {
 #live-header-actions-wrap button {
   white-space: nowrap;
 }
+
+/* ===== 大螢幕（電視）模式 ===== */
+#tv-screen { position: fixed; inset: 0; z-index: 9000; background: #0b1220; color: #fff; overflow: hidden; }
+#tv-screen.hidden { display: none; }
+#tv-screen .tv-wrap { display: flex; flex-direction: column; height: 100%; padding: 2.5vh 3vw; box-sizing: border-box; gap: 2vh; }
+#tv-screen .tv-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 2vw; font-size: clamp(14px, 2.6vh, 30px); }
+#tv-screen .tv-title { opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#tv-screen .tv-game { font-weight: 800; font-size: clamp(20px, 4.2vh, 56px); display: flex; align-items: baseline; gap: 1.2vw; white-space: nowrap; }
+#tv-screen .tv-game em { font-style: normal; font-size: .5em; font-weight: 700; color: #34d399; }
+#tv-screen .tv-btns { justify-self: end; display: flex; gap: 8px; opacity: .35; }
+#tv-screen .tv-btns:hover { opacity: 1; }
+#tv-screen .tv-btn { width: 40px; height: 40px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: transparent; color: #fff; display: flex; align-items: center; justify-content: center; }
+#tv-screen .tv-board { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2vw; }
+#tv-screen .tv-side { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; border-radius: 3vh; border: 3px solid; min-width: 0; padding: 2vh 1vw; }
+#tv-screen .tv-side.blue { background: rgba(59,130,246,.2); border-color: rgba(96,165,250,.7); }
+#tv-screen .tv-side.red { background: rgba(244,63,94,.2); border-color: rgba(251,113,133,.7); }
+#tv-screen .tv-side.win.blue { box-shadow: 0 0 0 .8vh #3b82f6; }
+#tv-screen .tv-side.win.red { box-shadow: 0 0 0 .8vh #f43f5e; }
+#tv-screen .tv-names { font-weight: 800; text-align: center; font-size: clamp(22px, 6vh, 84px); line-height: 1.15; word-break: break-word; }
+#tv-screen .tv-score { font-family: "Outfit", Inter, sans-serif; font-weight: 900; line-height: 1; font-size: clamp(100px, 40vh, 560px); font-variant-numeric: tabular-nums; }
+#tv-screen .tv-win { position: absolute; top: 1.5vh; right: 1.5vw; font-weight: 900; font-size: clamp(14px, 3vh, 36px); padding: .3em .8em; border-radius: 999px; background: #fff; color: #0b1220; }
+#tv-screen .tv-next { text-align: center; font-weight: 700; opacity: .85; font-size: clamp(16px, 3.4vh, 44px); white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+#tv-screen .tv-empty { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 5vh; opacity: .6; }
+@media (orientation: portrait) {
+  #tv-screen .tv-board { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+  #tv-screen .tv-score { font-size: clamp(80px, 24vh, 420px); }
+  #tv-screen .tv-top { grid-template-columns: 1fr auto; }
+  #tv-screen .tv-title { display: none; }
+}
+
+/* 大螢幕：操作列平常隱藏，點一下畫面才浮出 */
+#tv-screen .tv-ctrl { opacity: 0; pointer-events: none; transition: opacity .2s; }
+#tv-screen.ctrl-on .tv-ctrl { opacity: 1; pointer-events: auto; }
+#tv-screen .tv-nav { display: flex; gap: 8px; }
+#tv-screen .tv-btn:disabled { opacity: .3; }
+#tv-screen .tv-btns { opacity: .35; }
+#tv-screen.ctrl-on .tv-btns { opacity: 1; }
+#tv-screen .tv-step { display: flex; gap: 2vw; }
+#tv-screen .tv-cbtn { min-width: 14vh; height: 11vh; padding: 0 2vh; border-radius: 2vh; border: 2px solid rgba(255,255,255,.35); background: rgba(255,255,255,.1); color: #fff; font-weight: 900; font-size: clamp(22px, 5vh, 56px); display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+#tv-screen .tv-cbtn:active { transform: scale(.96); }
+#tv-screen .tv-cbtn.plus { background: #fff; color: #0b1220; border-color: #fff; }
+#tv-screen .tv-cbtn.ghost { font-size: clamp(14px, 3vh, 30px); font-weight: 700; }
+#tv-screen .tv-cbtn.finish { background: #10b981; border-color: #10b981; }
+#tv-screen .tv-mid { display: flex; justify-content: center; gap: 3vw; }
+#tv-screen .tv-hint { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; border-radius: 12px; background: #f59e0b; color: #0b1220; font-weight: 700; font-size: 14px; }
+#tv-screen .tv-hint button { border: 0; background: transparent; font-size: 18px; font-weight: 900; color: inherit; }
+@media (orientation: portrait) {
+  #tv-screen .tv-cbtn { height: 8vh; min-width: 18vw; }
+}
+/* 操作列浮在畫面上，不占版面（隱藏時不影響排版） */
+#tv-screen .tv-wrap { position: relative; }
+#tv-screen .tv-side .tv-step { position: absolute; left: 0; right: 0; bottom: 1.5vh; justify-content: center; }
+#tv-screen .tv-mid { position: absolute; left: 0; right: 0; bottom: 8vh; z-index: 2; }
+#tv-screen .tv-mid .tv-cbtn { box-shadow: 0 0 0 .6vh #0b1220; background-color: #1f2a44; }
+#tv-screen .tv-mid .tv-cbtn.finish { background-color: #10b981; }
+#tv-screen .tv-side { padding-bottom: 14vh; }
+@media (orientation: portrait) {
+  #tv-screen .tv-wrap { gap: 1vh; padding: 1.5vh 3vw; }
+  #tv-screen .tv-board { gap: 1.2vh; }
+  #tv-screen .tv-side { gap: .5vh; padding: 1vh 1vw 11vh; overflow: hidden; }
+  #tv-screen .tv-names { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 3vw; font-size: clamp(18px, 3.6vh, 60px); }
+  #tv-screen .tv-score { font-size: clamp(70px, 17vh, 400px); }
+  #tv-screen .tv-mid { bottom: 5vh; }
+}
+/* 操作列與「下一局」同一行：操作時蓋過那行字，不跟比分下面的按鈕打架 */
+#tv-screen .tv-next { min-height: 10vh; display: flex; align-items: center; justify-content: center; transition: opacity .2s; }
+#tv-screen.ctrl-on .tv-next { opacity: 0; }
+#tv-screen .tv-mid { bottom: 1vh !important; align-items: center; }
+#tv-screen .tv-cbtn.ghost, #tv-screen .tv-cbtn.finish { height: 8vh; }
+
+/* 操作按鈕一律直接顯示（不用先點畫面） */
+#tv-screen .tv-ctrl { opacity: 1 !important; pointer-events: auto !important; }
+#tv-screen .tv-btns, #tv-screen.ctrl-on .tv-btns { opacity: 1; }
+#tv-screen .tv-next { min-height: 0; opacity: 1 !important; }
+#tv-screen .tv-btn.finish { background: #10b981; border-color: #10b981; }
+#tv-screen .tv-btn { border-color: rgba(255,255,255,.4); background: rgba(255,255,255,.08); }
+#tv-screen .tv-btn.finish { background: #10b981; border-color: #10b981; }
+#tv-screen .tv-side { padding-bottom: 14vh; }
+
+/* 手機直拿：整頁「請轉橫」 */
+#tv-screen .tv-rotate { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.5vh; padding: 0 8vw; text-align: center; position: relative; }
+#tv-screen .tv-rotate-x { position: absolute; top: 14px; right: 14px; }
+#tv-screen .tv-rotate-icon { width: 22vw; height: 22vw; max-width: 140px; max-height: 140px; animation: tvRotate 2.4s ease-in-out infinite; }
+#tv-screen .tv-rotate-t { font-size: 24px; font-weight: 900; }
+#tv-screen .tv-rotate-s { font-size: 14px; opacity: .65; line-height: 1.5; }
+@keyframes tvRotate { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }

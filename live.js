@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261211-1";
+} from "./utils.js?v=20261212-12";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261211-1";
+} from "./scheduler.js?v=20261212-12";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261211-1";
+} from "./globals.js?v=20261212-12";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -77,10 +77,14 @@ async function loadLiveTournament(tId, pushHistory = true, keepAdmin = false) {
         STATE.tournamentData = snapshot.val();
         saveToLocalTournaments(STATE.tournamentData);
         renderLiveUI(STATE.tournamentData);
-        // 每次打開賽事頁：從連結進來 → 自動關注；其他情況還沒關注就提醒一次
+        // 網址帶 screen=局號：開大螢幕；已經開著就跟著資料重畫
+        if (_tvFromUrl !== null) { const v = _tvFromUrl; _tvFromUrl = null; startTvScreen(v); }
+        else if (_tv.active) renderTvScreen();
+        // 每次打開賽事頁：從連結進來 → 自動關注；其他情況還沒關注就提醒一次（大螢幕不需要）
         if (!followHintShown) {
           followHintShown = true;
-          if (STATE.entryTournamentId === tId) handleEntryAutoFollow();
+          if (_tv.active) { /* 大螢幕畫面不跳關注提示 */ }
+          else if (STATE.entryTournamentId === tId) handleEntryAutoFollow();
           else showFollowHint(tId);
         }
       } else {
@@ -1846,6 +1850,245 @@ async function syncLiveScore(matchId, side, change) {
   }
 }
 
+// ==================== 左右互調 ====================
+// 只調「顯示位置」（藍隊永遠是藍色），比分與隊伍資料不動，所以排名、文字賽報、DUPR 匯出都不受影響。
+// 記在每一局的 flipped，操作者、場邊觀賽、大螢幕同步對調。
+async function toggleMatchFlip(matchId) {
+  const tObj = STATE.tournamentData;
+  if (!tObj || !Array.isArray(tObj.matches)) return;
+  if (!isTournamentAdmin(tObj)) {
+    showToast(STATE.lang === "zh-TW" ? "請先點擊「開啟操作」！" : "Please enable controls first!", "warning");
+    return;
+  }
+  const idx = tObj.matches.findIndex(m => m && m.id === matchId);
+  if (idx === -1) return;
+  const m = tObj.matches[idx];
+  m.flipped = !(m.flipped === true);
+  saveToLocalTournaments(tObj);
+  renderLiveUI(tObj);
+  if (_tv.active) renderTvScreen();
+  if (!STATE.db) return;
+  try {
+    await update(ref(STATE.db), { [`tournaments/${tObj.id}/matches/${idx}/flipped`]: m.flipped });
+  } catch (e) {
+    console.error("Flip sync error:", e);
+    showToast(STATE.lang === "zh-TW" ? "同步失敗，請檢查網路" : "Sync failed, check your network", "warning");
+  }
+}
+window.toggleMatchFlip = toggleMatchFlip;
+
+// ==================== 大螢幕（電視）模式 ====================
+// 網址 ?t=賽事編號&screen=局號：全螢幕深色畫面，顯示這一局的隊名與超大比分。
+// 平常畫面乾淨沒有按鈕；點一下畫面才浮出操作（−1／+1、完賽、左右互調、上一局／下一局），幾秒沒動作自動收起。
+// 這一局完賽後先停 8 秒看結果，再自動跳到下一個還沒打完的局（自己手動切去看的局不會被自動跳走）。
+let _tvFromUrl = (() => {
+  try {
+    const v = new URLSearchParams(window.location.search).get("screen");
+    if (v === null) return null;
+    const n = parseInt(v, 10);
+    return Number.isFinite(n) ? n : NaN; // NaN＝自動跟著目前這一局
+  } catch (e) { return null; }
+})();
+const _tv = { active: false, pinId: null, doneId: null, doneAt: 0, timer: null, lock: null, savedViewer: true };
+const TV_RESULT_MS = 8000;
+
+// 按「大螢幕」：電腦開新視窗（可拖到電視上）；手機（或視窗被擋住）直接在目前分頁切成大螢幕，再用手機投影
+function openTvScreen(matchId) {
+  const tData = STATE.tournamentData;
+  if (!tData) return;
+  const url = `${window.location.origin}${window.location.pathname}?t=${encodeURIComponent(tData.id)}&screen=${encodeURIComponent(matchId)}`;
+  const isPhone = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+  if (!isPhone) {
+    let w = null;
+    try { w = window.open(url, "zz-tv", "popup=yes,width=1280,height=720"); } catch (e) { w = null; }
+    if (w) return;
+  }
+  try { window.history.replaceState(window.history.state, "", `${window.location.pathname}?t=${encodeURIComponent(tData.id)}&screen=${encodeURIComponent(matchId)}`); } catch (e) { /* 網址整理失敗不影響 */ }
+  startTvScreen(matchId);
+}
+window.openTvScreen = openTvScreen;
+
+async function requestTvWakeLock() {
+  try { if (navigator.wakeLock && !_tv.lock) _tv.lock = await navigator.wakeLock.request("screen"); } catch (e) { _tv.lock = null; }
+}
+document.addEventListener("visibilitychange", () => {
+  if (_tv.active && document.visibilityState === "visible") { _tv.lock = null; requestTvWakeLock(); }
+});
+window.addEventListener("resize", () => { if (_tv.active) renderTvScreen(); });
+window.addEventListener("orientationchange", () => { if (_tv.active) setTimeout(renderTvScreen, 150); });
+
+function startTvScreen(pinId) {
+  const root = document.getElementById("tv-screen");
+  if (!root) return;
+  _tv.active = true;
+  _tv.pinId = Number.isFinite(pinId) ? pinId : null;
+  _tv.doneId = null;
+  _tv.doneAt = 0;
+  // 大螢幕上可以直接記分（全開放信任制）；離開時還原成觀賽模式
+  _tv.savedViewer = STATE.isViewerMode;
+  STATE.isViewerMode = false;
+  root.classList.remove("hidden");
+  tvTryLandscape();
+  requestTvWakeLock(); // 讓螢幕不要自動休眠
+  renderTvScreen();
+}
+
+function closeTvScreen() {
+  _tv.active = false;
+  clearTimeout(_tv.timer);
+  STATE.isViewerMode = _tv.savedViewer;
+  try { if (_tv.lock) _tv.lock.release(); } catch (e) { /* 忽略 */ }
+  _tv.lock = null;
+  try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) { /* 忽略 */ }
+  document.getElementById("tv-screen")?.classList.add("hidden");
+  try {
+    const u = new URL(window.location.href);
+    u.searchParams.delete("screen");
+    window.history.replaceState(window.history.state, "", u.pathname + u.search);
+  } catch (e) { /* 網址整理失敗不影響 */ }
+  if (STATE.tournamentData) renderLiveUI(STATE.tournamentData);
+}
+window.closeTvScreen = closeTvScreen;
+
+function toggleTvFullscreen() {
+  try {
+    if (document.fullscreenElement) { document.exitFullscreen(); return; }
+    const p = document.documentElement.requestFullscreen();
+    // 手機（Android）全螢幕後順便鎖成橫向；iPhone 不支援就略過
+    if (p && p.then) p.then(() => { try { screen.orientation.lock("landscape").catch(() => {}); } catch (e) { /* 忽略 */ } }).catch(() => {});
+  } catch (e) { /* 有些瀏覽器不支援 */ }
+}
+window.toggleTvFullscreen = toggleTvFullscreen;
+
+// 手機直拿：整個畫面換成「請把手機轉橫」（網頁無法真正強制轉向，只能請使用者轉；轉橫後自動恢復）
+function tvNeedsRotate() {
+  const coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+  return coarse && window.innerHeight > window.innerWidth && window.innerWidth < 900;
+}
+// 進大螢幕時盡量全螢幕並鎖橫向（Android Chrome 可以；iPhone 與 LINE 內建瀏覽器不支援，就靠上面的提示）
+function tvTryLandscape() {
+  try {
+    const el = document.documentElement;
+    if (!el.requestFullscreen || document.fullscreenElement) return;
+    const p = el.requestFullscreen();
+    if (p && p.then) p.then(() => { try { screen.orientation.lock("landscape").catch(() => {}); } catch (e) { /* 忽略 */ } }).catch(() => {});
+  } catch (e) { /* 忽略 */ }
+}
+
+// 目前大螢幕顯示的那一局
+function tvCurrentMatch() {
+  const ms = ((STATE.tournamentData && STATE.tournamentData.matches) || []).filter(m => m && !m.voided);
+  let cur = ms.find(m => m.id === _tv.pinId);
+  if (!cur) cur = ms.find(m => !m.completed) || ms[ms.length - 1];
+  return { ms, cur };
+}
+
+function tvStep(side, delta) {
+  const { cur } = tvCurrentMatch();
+  if (!cur || cur.completed) return;
+  const v = side === "blue" ? cur.blueScore : cur.redScore;
+  if (delta < 0 && !(Number(v) > 0)) return; // 0 分不能再減（避免資料庫出現負數）
+  if (delta > 0 && Number(v) >= 99) return;
+  syncLiveScore(cur.id, side, { delta });
+  renderTvScreen(); // syncLiveScore 已先更新本機資料
+}
+window.tvStep = tvStep;
+
+function tvFlip() {
+  const { cur } = tvCurrentMatch();
+  if (!cur || cur.completed) return;
+  toggleMatchFlip(cur.id);
+}
+window.tvFlip = tvFlip;
+
+function renderTvScreen() {
+  const root = document.getElementById("tv-screen");
+  const tData = STATE.tournamentData;
+  if (!_tv.active || !root || !tData) return;
+  clearTimeout(_tv.timer);
+  const isZh = STATE.lang === "zh-TW";
+  const ms = (tData.matches || []).filter(m => m && !m.voided);
+  let cur = ms.find(m => m.id === _tv.pinId);
+
+  // 這局完賽：先停幾秒顯示結果，再跳到下一個還沒打完的局（手動切去看的舊局不跳）
+  if (cur && cur.completed) {
+    if (_tv.doneId !== cur.id) { _tv.doneId = cur.id; _tv.doneAt = Date.now(); }
+    const left = TV_RESULT_MS - (Date.now() - _tv.doneAt);
+    if (left <= 0) {
+      const nxt = ms.find(m => !m.completed);
+      if (nxt) { _tv.pinId = nxt.id; _tv.doneId = null; cur = nxt; }
+    } else {
+      _tv.timer = setTimeout(renderTvScreen, left + 50);
+    }
+  }
+  if (!cur) cur = ms.find(m => !m.completed) || ms[ms.length - 1];
+
+  if (!cur) {
+    root.innerHTML = `<div class="tv-wrap"><div class="tv-top"><span>${escapeHTML(tData.name || "")}</span><span></span>${tvButtonsHTML(0, 0, false, false)}</div>
+      <div class="tv-empty">${isZh ? "還沒有賽程" : "No games yet"}</div></div>`;
+    lucide.createIcons({ root });
+    return;
+  }
+
+  const bs = cur.blueScore != null ? Number(cur.blueScore) : 0;
+  const rs = cur.redScore != null ? Number(cur.redScore) : 0;
+  const blueWon = !!cur.completed && bs > rs;
+  const redWon = !!cur.completed && rs > bs;
+  const canScore = !cur.completed;
+  const side = (key, cls, arr, score, won) => `
+    <div class="tv-side ${cls}${won ? " win" : ""}">
+      <div class="tv-names">${(arr || []).filter(Boolean).map(n => `<div>${escapeHTML(n)}</div>`).join("")}</div>
+      <div class="tv-score">${score}</div>
+      ${won ? `<div class="tv-win">WIN</div>` : ""}
+      ${canScore ? `<div class="tv-ctrl tv-step">
+        <button type="button" onclick="tvStep('${key}',-1)" class="tv-cbtn">−1</button>
+        <button type="button" onclick="tvStep('${key}',1)" class="tv-cbtn plus">+1</button>
+      </div>` : ""}
+    </div>`;
+  const blueHTML = side("blue", "blue", cur.blue, bs, blueWon);
+  const redHTML = side("red", "red", cur.red, rs, redWon);
+
+  const nxt = ms.find(m => !m.completed && m.id !== cur.id);
+  const joinNames = team => (team || []).filter(Boolean).join(" & ");
+  let nextText = "";
+  if (nxt) nextText = `${isZh ? "下一局" : "Next"}：${escapeHTML(joinNames(nxt.blue))}  vs  ${escapeHTML(joinNames(nxt.red))}`;
+  else if (cur.completed) nextText = isZh ? "所有局數已完賽" : "All games finished";
+  else nextText = isZh ? "最後一局" : "Last game";
+
+  const curIdx = ms.findIndex(m => m.id === cur.id);
+  if (tvNeedsRotate()) {
+    root.innerHTML = `<div class="tv-rotate">
+      <button type="button" onclick="closeTvScreen()" class="tv-btn tv-rotate-x" title="Close"><i data-lucide="x" class="w-5 h-5"></i></button>
+      <i data-lucide="smartphone" class="tv-rotate-icon"></i>
+      <div class="tv-rotate-t">${isZh ? "請把手機轉橫" : "Rotate your phone sideways"}</div>
+      <div class="tv-rotate-s">${isZh ? "若畫面沒有跟著轉，請到控制中心關閉「直向方向鎖定」" : "If it doesn't rotate, turn off Portrait Orientation Lock in Control Center"}</div>
+    </div>`;
+    lucide.createIcons({ root });
+    return;
+  }
+
+  root.innerHTML = `
+    <div class="tv-wrap">
+      <div class="tv-top">
+        <span class="tv-title">${escapeHTML(tData.name || "")}</span>
+        <span class="tv-game">${isZh ? `第 ${Number(cur.id)} 局` : `Game ${Number(cur.id)}`}${cur.completed ? `<em>${isZh ? "本局結束" : "Final"}</em>` : ""}</span>
+        ${tvButtonsHTML(curIdx, ms.length, true, canScore)}
+      </div>
+      <div class="tv-board">${cur.flipped === true ? redHTML + blueHTML : blueHTML + redHTML}</div>
+      <div class="tv-next">${nextText}</div>
+    </div>`;
+  lucide.createIcons({ root });
+}
+
+function tvButtonsHTML(curIdx, total, showNav, canScore) {
+  const swap = canScore ? `
+    <button type="button" onclick="tvFlip()" class="tv-btn" title="${STATE.lang === "zh-TW" ? "左右互調" : "Swap sides"}"><i data-lucide="arrow-left-right" class="w-5 h-5"></i></button>` : "";
+  return `<span class="tv-btns">${swap}
+    <button type="button" onclick="toggleTvFullscreen()" class="tv-btn" title="Fullscreen"><i data-lucide="maximize" class="w-5 h-5"></i></button>
+    <button type="button" onclick="closeTvScreen()" class="tv-btn" title="Close"><i data-lucide="x" class="w-5 h-5"></i></button>
+  </span>`;
+}
+
 // ==================== 參賽代碼（A. 名字） ====================
 // 開打後名單只會在後面新增（不會刪除或重排），所以用名單順序給字母，代號永遠不變。
 // 第 27 人起接 AA、AB…
@@ -1914,6 +2157,19 @@ function toggleRosterCodes() {
 }
 window.toggleRosterCodes = toggleRosterCodes;
 
+// 操作模式下，賽程列表一次只展開一局（有 −1／+1、取消、完賽），其他局收成一行摘要，點一下才展開。
+// 什麼都沒點時，自動展開排序最前面、還沒打完的那一局；null＝自動，-1＝使用者自己收起、全部不展開。
+const _expanded = { tid: null, id: null };
+function expandMatchCard(matchId) {
+  _expanded.tid = STATE.tournamentData && STATE.tournamentData.id;
+  _expanded.id = matchId;
+  if (STATE.tournamentData) renderLiveUI(STATE.tournamentData);
+}
+function collapseMatchCard() { expandMatchCard(-1); }
+function resetExpandedMatch() { _expanded.id = null; } // 完賽／取消之後，回到「自動展開下一局」
+window.expandMatchCard = expandMatchCard;
+window.collapseMatchCard = collapseMatchCard;
+
 function renderMatchesList(matches, hasAdmin = false) {
   const container = document.getElementById("matches-container");
   const validMatches = (matches || []).filter(m => !m.voided);
@@ -1947,20 +2203,32 @@ function renderMatchesList(matches, hasAdmin = false) {
     return;
   }
 
+  // 操作模式：決定要展開哪一局
+  let expandedId = null;
+  if (hasAdmin) {
+    const sameT = STATE.tournamentData && _expanded.tid === STATE.tournamentData.id;
+    if (sameT && _expanded.id === -1) expandedId = -1;
+    else if (sameT && _expanded.id != null && matches.some(x => x.id === _expanded.id)) expandedId = _expanded.id;
+    else { const f = matches.find(x => !x.completed && !x.voided); expandedId = f ? f.id : -1; }
+  }
+
   const matchesHTML = matches.map((m, idx) => {
     const isDone = m.completed;
     const isVoided = m.voided;
+    const flipped = m.flipped === true; // 左右互調：只改顯示位置
     const bScore = m.blueScore != null ? Number(m.blueScore) : null;
     const rScore = m.redScore != null ? Number(m.redScore) : null;
     const blueWon = isDone && bScore !== null && rScore !== null && bScore > rScore;
     const redWon = isDone && bScore !== null && rScore !== null && rScore > bScore;
 
+    // 操作模式下：只有被選到的那一局顯示操作按鈕，其他局顯示成唯讀比分卡（跟觀賽模式一樣），點一下就切換過去
+    const showAdmin = hasAdmin && m.id === expandedId;
+
     // Score display: Editable inputs in Admin Mode with steppers, read-only scoreboard in Viewer Mode
     let scoreHTML = '';
-    if (hasAdmin) {
-      scoreHTML = `
-            <!-- Teams Grid (Admin Mode - Editable with Quick Stepper) -->
-            <div class="grid grid-cols-2 gap-2 sm:gap-3">
+    if (showAdmin) {
+      // 左右互調只是顯示位置對調（藍隊永遠是藍色），資料不動，所以排名、賽報、DUPR 都不受影響
+      const blueSide = `
               <!-- Blue Side -->
               <div class="p-3 sm:p-3.5 rounded-2xl bg-gradient-to-b from-blue-500/15 to-blue-500/5 border border-blue-500/30 space-y-2 flex flex-col justify-between shadow-sm">
                 <div class="space-y-1 text-sm sm:text-base font-bold text-stone-900 dark:text-white tracking-wide">
@@ -1974,7 +2242,8 @@ function renderMatchesList(matches, hasAdmin = false) {
                   <button type="button" onclick="stepMatchScore(${Number(m.id)}, 'blue', 1)"  class="w-8 h-8 rounded-xl card-inner border flex items-center justify-center text-xs font-black sub-text hover:text-emerald-500 hover:border-emerald-500/40 active:scale-90 transition select-none shadow-sm">+1</button>
                 </div>
               </div>
-
+            `;
+      const redSide = `
               <!-- Red Side -->
               <div class="p-3 sm:p-3.5 rounded-2xl bg-gradient-to-b from-rose-500/15 to-rose-500/5 border border-rose-500/30 space-y-2 flex flex-col justify-between shadow-sm">
                 <div class="space-y-1 text-sm sm:text-base font-bold text-stone-900 dark:text-white tracking-wide">
@@ -1988,6 +2257,12 @@ function renderMatchesList(matches, hasAdmin = false) {
                   <button type="button" onclick="stepMatchScore(${Number(m.id)}, 'red', 1)"  class="w-8 h-8 rounded-xl card-inner border flex items-center justify-center text-xs font-black sub-text hover:text-emerald-500 hover:border-emerald-500/40 active:scale-90 transition select-none shadow-sm">+1</button>
                 </div>
               </div>
+            `;
+      scoreHTML = `
+            <!-- Teams Grid (Admin Mode - Editable with Quick Stepper) -->
+            <div class="grid grid-cols-2 gap-2 sm:gap-3">
+              ${flipped ? redSide : blueSide}
+              ${flipped ? blueSide : redSide}
             </div>
           `;
     } else {
@@ -1998,9 +2273,7 @@ function renderMatchesList(matches, hasAdmin = false) {
       // 進行中的局（有人已經在記分、還沒完賽）：比分用藍／紅色清楚顯示，讓場邊的人看得到即時比分
       const isLive = !isDone && !isVoided && (hasBlueScore || hasRedScore);
 
-      scoreHTML = `
-            <!-- Teams Grid (Viewer Mode - Digital Scoreboard with Winner Highlight) -->
-            <div class="grid grid-cols-2 gap-2 sm:gap-3 ${isVoided ? 'opacity-50' : ''}">
+      const blueSide = `
               <!-- Blue Side -->
               <div class="p-3 sm:p-3.5 rounded-2xl ${blueWon ? 'winner-card-blue bg-blue-500/20' : 'bg-blue-500/10'} border ${blueWon ? 'border-blue-500' : 'border-blue-500/25'} space-y-2 flex flex-col justify-between transition-all">
                 <div class="space-y-1">
@@ -2019,7 +2292,8 @@ function renderMatchesList(matches, hasAdmin = false) {
                   ${hasBlueScore ? escapeHTML(m.blueScore) : '0'}
                 </div>
               </div>
-
+            `;
+      const redSide = `
               <!-- Red Side -->
               <div class="p-3 sm:p-3.5 rounded-2xl ${redWon ? 'winner-card-red bg-rose-500/20' : 'bg-rose-500/10'} border ${redWon ? 'border-rose-500' : 'border-rose-500/25'} space-y-2 flex flex-col justify-between transition-all">
                 <div class="space-y-1">
@@ -2038,13 +2312,19 @@ function renderMatchesList(matches, hasAdmin = false) {
                   ${hasRedScore ? escapeHTML(m.redScore) : '0'}
                 </div>
               </div>
+            `;
+      scoreHTML = `
+            <!-- Teams Grid (Viewer Mode - Digital Scoreboard with Winner Highlight) -->
+            <div class="grid grid-cols-2 gap-2 sm:gap-3 ${isVoided ? 'opacity-50' : ''}">
+              ${flipped ? redSide : blueSide}
+              ${flipped ? blueSide : redSide}
             </div>
           `;
     }
 
     // Action / Status Footer
     let footerHTML = '';
-    if (hasAdmin) {
+    if (showAdmin) {
       // 已取消的局與已儲存的局相同：「取消」＋「修改」，分數可直接調整後按「修改」恢復
       const showEdit = isDone || isVoided;
       {
@@ -2078,13 +2358,19 @@ function renderMatchesList(matches, hasAdmin = false) {
     }
 
     return `
-          <div class="glass-card hover-lift rounded-2xl p-3.5 sm:p-4 border ${isVoided ? 'border-rose-500/30 bg-rose-500/5' : isDone ? 'border-emerald-500/40 shadow-sm' : ''} transition space-y-3">
+          <div ${(hasAdmin && !showAdmin) ? `onclick="expandMatchCard(${Number(m.id)})" ` : ''}class="glass-card hover-lift rounded-2xl p-3.5 sm:p-4 border ${(hasAdmin && !showAdmin) ? 'cursor-pointer ' : ''}${showAdmin ? '' : isVoided ? 'border-rose-500/30 bg-rose-500/5' : (isDone && !hasAdmin) ? 'border-emerald-500/40 shadow-sm' : ''} transition space-y-3"${showAdmin ? ' style="border:2px solid #10b981;box-shadow:0 0 0 4px rgba(16,185,129,.2),0 12px 28px rgba(16,185,129,.28);transform:translateY(-3px)"' : ''}>
             <!-- Game Header -->
             <div class="flex items-center justify-between">
-              <span class="text-xs sm:text-sm font-display font-extrabold flex items-center gap-1.5">
+              <span ${showAdmin ? `onclick="collapseMatchCard()" ` : ''}class="text-xs sm:text-sm font-display font-extrabold flex items-center gap-1.5 ${showAdmin ? 'cursor-pointer' : ''}">
                 <span class="w-6 h-6 rounded-lg card-inner text-emerald-600 dark:text-emerald-400 text-xs flex items-center justify-center font-mono border font-black">${Number(m.id)}</span>
                 ${STATE.lang === 'zh-TW' ? `第 ${Number(m.id)} 局` : `Game ${Number(m.id)}`}
+                ${showAdmin ? '<i data-lucide="chevron-up" class="w-4 h-4 sub-text"></i>' : ''}
               </span>
+              ${(!isDone && !isVoided && showAdmin) ? `
+              <div class="flex items-center gap-1.5">
+                ${showAdmin ? `<button type="button" onclick="toggleMatchFlip(${Number(m.id)})" title="${STATE.lang === 'zh-TW' ? '左右互調（換場時按）' : 'Swap sides'}" class="card-inner border rounded-lg px-2 py-1 flex items-center active:scale-95 transition ${flipped ? 'text-emerald-600' : 'sub-text'}"><i data-lucide="arrow-left-right" class="w-3.5 h-3.5"></i></button>` : ''}
+                <button type="button" onclick="event.stopPropagation(); openTvScreen(${Number(m.id)})" title="${STATE.lang === 'zh-TW' ? '大螢幕' : 'Screen'}" aria-label="${STATE.lang === 'zh-TW' ? '大螢幕' : 'Screen'}" class="card-inner border rounded-lg px-2 py-1 sub-text flex items-center active:scale-95 transition"><i data-lucide="monitor" class="w-3.5 h-3.5"></i></button>
+              </div>` : ''}
             </div>
 
             ${scoreHTML}
@@ -2154,6 +2440,7 @@ async function toggleVoidMatch(matchId) {
   match.completed = true;
   match.blueScore = null;
   match.redScore = null;
+  resetExpandedMatch();
 
   saveToLocalTournaments(tData);
   if (STATE.db) {
@@ -2783,6 +3070,7 @@ async function saveMatchScore(matchId) {
   tObj.matches[matchIdx].redScore = redScore;
   tObj.matches[matchIdx].completed = true;
   tObj.matches[matchIdx].voided = false;
+  if (!wasSaved) resetExpandedMatch(); // 第一次完賽／恢復：自動展開下一局；修改已完賽的分數則留在原處
 
   // Always save locally first
   saveToLocalTournaments(tObj);
