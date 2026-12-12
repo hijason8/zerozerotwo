@@ -4,7 +4,7 @@
  * 全面轉化為宣告式資料結構（Data-driven i18n mapping），徹底消除冗餘代碼。
  */
 
-import { STATE, t } from "./globals.js?v=20261212-17";
+import { STATE, t } from "./globals.js?v=20261212-18";
 
 const AUTO_GEN_HINT = {
   zh: { rotating: "產生「臨打」名額，成績不計入社團總戰績。",
@@ -452,8 +452,8 @@ function applyDynamicLanguageUI(isZh) {
   const autoGenLabel = document.getElementById("t-auto-gen-label");
   if (autoGenLabel) {
     autoGenLabel.innerText = isZh
-      ? (partnerType === "fixed" ? "增加臨打隊伍" : "增加臨打選手")
-      : (partnerType === "fixed" ? "Add Guest Teams" : "Add Guest Players");
+      ? (partnerType === "fixed" ? "快速生成臨打隊伍" : "快速生成臨打")
+      : (partnerType === "fixed" ? "Quick Guest Teams" : "Quick Guests");
   }
   const autoGenHint = document.getElementById("t-auto-gen-hint");
   if (autoGenHint) autoGenHint.textContent = (isZh ? AUTO_GEN_HINT.zh : AUTO_GEN_HINT.en)[partnerType === "fixed" ? "fixed" : "rotating"];

@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-17";
+} from "./utils.js?v=20261212-18";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-17";
+} from "./scheduler.js?v=20261212-18";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-17";
+} from "./globals.js?v=20261212-18";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -691,7 +691,7 @@ function renderLiveUI(data) {
   if (headerActionsWrap) headerActionsWrap.classList.remove("hidden");
 
   // Render Matches Schedule
-  renderRosterCodes(data);
+  renderRosterCodes(data, hasAdmin);
   renderMatchesList(data.matches || [], hasAdmin, canScoreTournament(data));
 
   // Calculate & Render Leaderboard
@@ -2103,12 +2103,18 @@ function playerCodeAt(i) {
 // 展開狀態只在這次瀏覽這場賽事時有效；每次進入賽事都從收合開始
 let rosterCodesOpen = false;
 
-function renderRosterCodes(data) {
+// 只在開啟「進階操作」時顯示（平常人用不到，畫面比較乾淨）；關掉進階操作時一併收合，對戰卡片回到顯示名字
+function renderRosterCodes(data, hasAdmin) {
   const panel = document.getElementById("roster-codes-panel");
   const list = document.getElementById("roster-codes-list");
   if (!panel || !list) return;
   const players = (data && data.players) || [];
-  if (!players.length) { panel.classList.add("hidden"); return; }
+  if (!players.length || !hasAdmin) {
+    panel.classList.add("hidden");
+    rosterCodesOpen = false;
+    applyRosterCodesOpen(false);
+    return;
+  }
   panel.classList.remove("hidden");
 
   const isZh = (STATE.lang === "zh-TW");
