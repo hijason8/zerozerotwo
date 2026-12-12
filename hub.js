@@ -13,7 +13,7 @@ import {
   startAt,
   equalTo
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, escapeJsAttr, safeSetLocal } from "./utils.js?v=20261212-20";
+import { escapeHTML, escapeJsAttr, safeSetLocal } from "./utils.js?v=20261212-21";
 
 import {
   STATE,
@@ -25,7 +25,7 @@ import {
   getAllUniqueClubs,
   populateNavClubSelect,
   populateCreateClubSelect
-} from "./globals.js?v=20261212-20";
+} from "./globals.js?v=20261212-21";
 
 
 // 首頁／比賽中／等待報名只需要近期賽事：最近 30 天建立的（進行中、報名中），
@@ -470,8 +470,8 @@ export async function deleteTournament(id, skipConfirm = false) {
   // 社團密碼只管社團資訊（名稱、簡介、公開設定），比賽一律全開放，刪除只需確認
   if (!skipConfirm) {
     const confirmMsg = STATE.lang === "zh-TW"
-      ? `確定要刪除「${tournamentName}」嗎？\n刪除後無法復原，比賽紀錄也不會保留。`
-      : `Delete "${tournamentName}"?\nThis cannot be undone and its games won't be saved.`;
+      ? `⚠️ 本賽事紀錄全數刪除`
+      : `⚠️ All records of this event will be deleted`;
     if (!confirm(confirmMsg)) return;
   }
 
