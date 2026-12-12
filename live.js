@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-14";
+} from "./utils.js?v=20261212-17";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-14";
+} from "./scheduler.js?v=20261212-17";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-14";
+} from "./globals.js?v=20261212-17";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -1754,10 +1754,8 @@ async function completeTournamentAndReturn() {
   const tData = STATE.tournamentData;
   if (!tData) return;
 
-  if (!isTournamentAdmin(tData)) {
-    showToast(STATE.lang === "zh-TW" ? "請先點擊「進階操作」！" : "Please enable Advanced first!", "warning");
-    return;
-  }
+  // 結束賽事全開放信任制（按下去有確認視窗）；不需要開「進階操作」
+  if (!canScoreTournament(tData)) return;
 
   const uncompletedMatches = (tData.matches || []).filter(m => !m.completed && !m.voided);
   const uncompletedCount = uncompletedMatches.length;
@@ -2171,12 +2169,6 @@ function expandMatchCard(matchId) {
   if (STATE.tournamentData) renderLiveUI(STATE.tournamentData);
 }
 function collapseMatchCard() { expandMatchCard(-1); }
-// 再點一次被選到的那一局（按鈕、輸入格以外的地方）就退出記分
-function tapSelectedMatchCard(e) {
-  if (e && e.target && e.target.closest && e.target.closest("button, input, a, label")) return;
-  collapseMatchCard();
-}
-window.tapSelectedMatchCard = tapSelectedMatchCard;
 function resetExpandedMatch() { _expanded.id = null; } // 完賽／取消之後，取消選取，回到乾淨的比分卡
 window.expandMatchCard = expandMatchCard;
 window.collapseMatchCard = collapseMatchCard;
@@ -2375,10 +2367,10 @@ function renderMatchesList(matches, hasAdmin = false, canScore = false) {
     }
 
     return `
-          <div ${(canScore && !showAdmin) ? `onclick="expandMatchCard(${Number(m.id)})" ` : (showAdmin ? 'onclick="tapSelectedMatchCard(event)" ' : '')}class="glass-card hover-lift rounded-2xl p-3.5 sm:p-4 border ${canScore ? 'cursor-pointer ' : ''}${showAdmin ? '' : isVoided ? 'border-rose-500/30 bg-rose-500/5' : (isDone && !canScore) ? 'border-emerald-500/40 shadow-sm' : ''} transition space-y-3"${showAdmin ? ' style="border:2px solid #10b981;box-shadow:0 0 0 4px rgba(16,185,129,.2),0 12px 28px rgba(16,185,129,.28);transform:translateY(-3px)"' : ''}>
+          <div ${(canScore && !showAdmin) ? `onclick="expandMatchCard(${Number(m.id)})" ` : ''}class="glass-card hover-lift rounded-2xl p-3.5 sm:p-4 border ${(canScore && !showAdmin) ? 'cursor-pointer ' : ''}${showAdmin ? '' : isVoided ? 'border-rose-500/30 bg-rose-500/5' : (isDone && !canScore) ? 'border-emerald-500/40 shadow-sm' : ''} transition space-y-3"${showAdmin ? ' style="border:2px solid #10b981;box-shadow:0 0 0 4px rgba(16,185,129,.2),0 12px 28px rgba(16,185,129,.28);transform:translateY(-3px)"' : ''}>
             <!-- Game Header -->
             <div class="flex items-center justify-between">
-              <span class="text-xs sm:text-sm font-display font-extrabold flex items-center gap-1.5">
+              <span ${showAdmin ? `onclick="collapseMatchCard()" style="padding:10px 28px 10px 4px;margin:-10px 0 -10px -4px" ` : ''}class="text-xs sm:text-sm font-display font-extrabold flex items-center gap-1.5 ${showAdmin ? 'cursor-pointer' : ''}">
                 <span class="w-6 h-6 rounded-lg card-inner text-emerald-600 dark:text-emerald-400 text-xs flex items-center justify-center font-mono border font-black">${Number(m.id)}</span>
                 ${STATE.lang === 'zh-TW' ? `第 ${Number(m.id)} 局` : `Game ${Number(m.id)}`}
                 ${showAdmin ? '<i data-lucide="chevron-up" class="w-4 h-4 sub-text"></i>' : ''}
@@ -2400,13 +2392,13 @@ function renderMatchesList(matches, hasAdmin = false, canScore = false) {
   let completionCardHTML = "";
   const isFinished = isTournamentFinished(STATE.tournamentData);
   const allScored = validMatches.length > 0 && validMatches.every(m => m.completed && m.blueScore !== null && m.redScore !== null);
-  if (allScored && !isFinished && hasAdmin) {
+  if (allScored && !isFinished && canScore) {
     const isZh = STATE.lang === "zh-TW";
     completionCardHTML = `
-      <div class="glass-card rounded-2xl p-4 sm:p-5 border-2 border-amber-500/60 bg-gradient-to-r from-amber-500/15 via-amber-500/5 to-transparent flex flex-col sm:flex-row items-center justify-between gap-3 shadow-lg">
-        <div class="flex items-center gap-3 w-full sm:w-auto">
-          <div class="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-500 border border-amber-500/40 flex items-center justify-center shrink-0 shadow-sm">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500">
+      <div class="glass-card rounded-2xl p-3 sm:p-4 border-2 border-amber-500/60 bg-gradient-to-r from-amber-500/15 via-amber-500/5 to-transparent flex items-center justify-between gap-3 shadow-lg">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-500 border border-amber-500/40 flex items-center justify-center shrink-0 shadow-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500">
               <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
               <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
               <path d="M4 22h16"/>
@@ -2414,18 +2406,11 @@ function renderMatchesList(matches, hasAdmin = false, canScore = false) {
               <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" fill="#f59e0b" fill-opacity="0.3"/>
             </svg>
           </div>
-          <div>
-            <h4 class="font-bold text-sm sm:text-base text-stone-900 dark:text-white">${isZh ? "所有場次比分已登錄完成！" : "All games have been scored!"}</h4>
-          </div>
+          <h4 class="font-bold text-sm text-stone-900 dark:text-white leading-snug">${isZh ? "所有場次比分已登錄完成！" : "All games have been scored!"}</h4>
         </div>
-        <div class="grid grid-cols-2 gap-2 w-full sm:w-auto shrink-0">
-          <button type="button" onclick="openAddMatchModal()" class="px-4 py-2.5 rounded-xl border-2 border-amber-500/60 bg-white dark:bg-slate-800 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition cursor-pointer">
-            <i data-lucide="plus-circle" class="w-4 h-4"></i> ${isZh ? "新增場次" : "Add Game"}
-          </button>
-          <button type="button" onclick="completeTournamentAndReturn()" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition cursor-pointer">
-            <i data-lucide="check-circle-2" class="w-4 h-4"></i> ${isZh ? "結束賽事" : "End Event"}
-          </button>
-        </div>
+        <button type="button" onclick="completeTournamentAndReturn()" class="shrink-0 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition cursor-pointer whitespace-nowrap">
+          <i data-lucide="check-circle-2" class="w-4 h-4"></i> ${isZh ? "結束賽事" : "End Event"}
+        </button>
       </div>
     `;
   }
