@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-12";
+} from "./utils.js?v=20261212-13";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-12";
+} from "./scheduler.js?v=20261212-13";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-12";
+} from "./globals.js?v=20261212-13";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -51,7 +51,7 @@ async function loadLiveTournament(tId, pushHistory = true, keepAdmin = false) {
   if (STATE.entryTournamentId && STATE.entryTournamentId !== tId) STATE.entryTournamentId = null;
   // 每次進入賽事，參賽代碼一律從收合開始
   rosterCodesOpen = false;
-  // 剛進到賽事計分頁面，默認一律為閱覽模式，需要計分等操作才手動點選「開啟操作」
+  // 剛進到賽事計分頁面，默認一律為閱覽模式，需要新增場次、補入選手、結束賽事等進階操作才手動點選「進階操作」（改分不需要，見 canScoreTournament）
   STATE.isViewerMode = true;
   if (!keepAdmin) {
     STATE.activeTournamentAdmin = null;
@@ -263,6 +263,15 @@ function isTournamentAdmin(tData) {
 }
 window.isTournamentAdmin = isTournamentAdmin;
 
+// 改分權限（−1／+1、完賽、修改、取消、左右互調）：不用開「進階操作」，未完賽的賽事人人可記分（全開放信任制）。
+// 完賽後整場凍結，只有超級管理員可以改。「進階操作」才管新增場次、補入選手、結束賽事、刪除賽事。
+function canScoreTournament(tData) {
+  if (!tData) return false;
+  if (isTournamentFinished(tData)) return !!STATE.isAdmin;
+  return true;
+}
+window.canScoreTournament = canScoreTournament;
+
 function isTournamentFinished(tData) {
   if (!tData) return false;
   return tData.status === "completed";
@@ -453,11 +462,11 @@ function renderLiveUI(data) {
       if (adminIcon) adminIcon.setAttribute("data-lucide", "lock");
     } else if (hasAdmin) {
       adminBtn.className = "flex-1 px-3 py-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-sm active:scale-95 outline-none cursor-pointer";
-      adminText.innerText = isZh ? "操作中" : "In Operation";
+      adminText.innerText = isZh ? "進階操作中" : "Advanced On";
       setAdminIcon("edit-3");
     } else {
       adminBtn.className = "flex-1 px-3 py-2 rounded-xl card-inner border hover:border-emerald-500/50 text-xs font-bold flex items-center justify-center gap-1.5 transition shadow-sm active:scale-95 outline-none text-stone-700 dark:text-slate-300 cursor-pointer";
-      adminText.innerText = isZh ? "開啟操作" : "Enable Controls";
+      adminText.innerText = isZh ? "進階操作" : "Advanced";
       setAdminIcon("edit-3");
     }
   }
@@ -683,7 +692,7 @@ function renderLiveUI(data) {
 
   // Render Matches Schedule
   renderRosterCodes(data);
-  renderMatchesList(data.matches || [], hasAdmin);
+  renderMatchesList(data.matches || [], hasAdmin, canScoreTournament(data));
 
   // Calculate & Render Leaderboard
   const leaderboardData = calculateLeaderboard(data.players || [], data.matches || []);
@@ -1746,7 +1755,7 @@ async function completeTournamentAndReturn() {
   if (!tData) return;
 
   if (!isTournamentAdmin(tData)) {
-    showToast(STATE.lang === "zh-TW" ? "請先點擊「開啟操作」！" : "Please enable controls first!", "warning");
+    showToast(STATE.lang === "zh-TW" ? "請先點擊「進階操作」！" : "Please enable Advanced first!", "warning");
     return;
   }
 
@@ -1827,7 +1836,7 @@ window.syncMatchScoreInput = syncMatchScoreInput;
 // 把進行中的比分寫進資料庫。加減用資料庫的「累加」（兩支手機同時按 +1 也不會互相蓋掉），直接輸入則寫入該數字。
 async function syncLiveScore(matchId, side, change) {
   const tObj = STATE.tournamentData;
-  if (!tObj || !Array.isArray(tObj.matches) || !isTournamentAdmin(tObj)) return;
+  if (!tObj || !Array.isArray(tObj.matches) || !canScoreTournament(tObj)) return;
   const idx = tObj.matches.findIndex(m => m && m.id === matchId);
   if (idx === -1) return;
   const m = tObj.matches[idx];
@@ -1856,8 +1865,8 @@ async function syncLiveScore(matchId, side, change) {
 async function toggleMatchFlip(matchId) {
   const tObj = STATE.tournamentData;
   if (!tObj || !Array.isArray(tObj.matches)) return;
-  if (!isTournamentAdmin(tObj)) {
-    showToast(STATE.lang === "zh-TW" ? "請先點擊「開啟操作」！" : "Please enable controls first!", "warning");
+  if (!canScoreTournament(tObj)) {
+    showToast(STATE.lang === "zh-TW" ? "賽事已完賽，無法修改" : "This event is finished", "warning");
     return;
   }
   const idx = tObj.matches.findIndex(m => m && m.id === matchId);
@@ -1889,7 +1898,7 @@ let _tvFromUrl = (() => {
     return Number.isFinite(n) ? n : NaN; // NaN＝自動跟著目前這一局
   } catch (e) { return null; }
 })();
-const _tv = { active: false, pinId: null, doneId: null, doneAt: 0, timer: null, lock: null, savedViewer: true };
+const _tv = { active: false, pinId: null, doneId: null, doneAt: 0, timer: null, lock: null };
 const TV_RESULT_MS = 8000;
 
 // 按「大螢幕」：電腦開新視窗（可拖到電視上）；手機（或視窗被擋住）直接在目前分頁切成大螢幕，再用手機投影
@@ -1924,9 +1933,6 @@ function startTvScreen(pinId) {
   _tv.pinId = Number.isFinite(pinId) ? pinId : null;
   _tv.doneId = null;
   _tv.doneAt = 0;
-  // 大螢幕上可以直接記分（全開放信任制）；離開時還原成觀賽模式
-  _tv.savedViewer = STATE.isViewerMode;
-  STATE.isViewerMode = false;
   root.classList.remove("hidden");
   tvTryLandscape();
   requestTvWakeLock(); // 讓螢幕不要自動休眠
@@ -1936,7 +1942,6 @@ function startTvScreen(pinId) {
 function closeTvScreen() {
   _tv.active = false;
   clearTimeout(_tv.timer);
-  STATE.isViewerMode = _tv.savedViewer;
   try { if (_tv.lock) _tv.lock.release(); } catch (e) { /* 忽略 */ }
   _tv.lock = null;
   try { if (document.fullscreenElement) document.exitFullscreen(); } catch (e) { /* 忽略 */ }
@@ -2157,8 +2162,8 @@ function toggleRosterCodes() {
 }
 window.toggleRosterCodes = toggleRosterCodes;
 
-// 操作模式下，賽程列表一次只展開一局（有 −1／+1、取消、完賽），其他局收成一行摘要，點一下才展開。
-// 什麼都沒點時，自動展開排序最前面、還沒打完的那一局；null＝自動，-1＝使用者自己收起、全部不展開。
+// 賽程列表一次只有一局進入記分（有 −1／+1、取消、完賽），其他局收成一行摘要，點一下才展開。
+// 預設全部不選；點某一局選取，點其他地方（見下方的全頁監聽）或完賽／取消後取消選取。
 const _expanded = { tid: null, id: null };
 function expandMatchCard(matchId) {
   _expanded.tid = STATE.tournamentData && STATE.tournamentData.id;
@@ -2166,11 +2171,19 @@ function expandMatchCard(matchId) {
   if (STATE.tournamentData) renderLiveUI(STATE.tournamentData);
 }
 function collapseMatchCard() { expandMatchCard(-1); }
-function resetExpandedMatch() { _expanded.id = null; } // 完賽／取消之後，回到「自動展開下一局」
+function resetExpandedMatch() { _expanded.id = null; } // 完賽／取消之後，取消選取，回到乾淨的比分卡
 window.expandMatchCard = expandMatchCard;
 window.collapseMatchCard = collapseMatchCard;
 
-function renderMatchesList(matches, hasAdmin = false) {
+// 點到賽程卡片以外的地方：取消選取（用捕獲階段，趕在卡片自己的 onclick 重畫之前判斷，才不會誤判）
+document.addEventListener("click", (e) => {
+  if (_expanded.id == null || _expanded.id === -1) return;
+  if (e.target.closest && e.target.closest("#matches-container, #tv-screen, .modal-overlay, [id^='modal-']")) return;
+  _expanded.id = -1;
+  if (STATE.tournamentData && document.getElementById("matches-container")) renderLiveUI(STATE.tournamentData);
+}, true);
+
+function renderMatchesList(matches, hasAdmin = false, canScore = false) {
   const container = document.getElementById("matches-container");
   const validMatches = (matches || []).filter(m => !m.voided);
   const doneCount = validMatches.filter(m => m.completed).length;
@@ -2183,7 +2196,7 @@ function renderMatchesList(matches, hasAdmin = false) {
       container.innerHTML = `
             <div class="glass-card rounded-2xl p-6 sm:p-8 text-center space-y-2 border">
               <p class="font-bold text-sm sm:text-base text-stone-900 dark:text-white">${isZh ? '自由模式進行中' : 'Free Play in Progress'}</p>
-              <p class="sub-text text-xs">${isZh ? '點擊上方開啟操作，可彈性加賽與結束今日練球' : 'Enable controls above to add games or end the event.'}</p>
+              <p class="sub-text text-xs">${isZh ? '點擊上方「進階操作」，可彈性加賽與結束今日練球' : 'Tap Advanced above to add games or end the event.'}</p>
             </div>
           `;
       lucide.createIcons();
@@ -2203,13 +2216,11 @@ function renderMatchesList(matches, hasAdmin = false) {
     return;
   }
 
-  // 操作模式：決定要展開哪一局
-  let expandedId = null;
-  if (hasAdmin) {
+  // 預設沒有任何一局被選到（單純看比分的人看到的是乾淨的比分卡）；點某一局才進入記分，點其他地方就取消選取
+  let expandedId = -1;
+  if (canScore) {
     const sameT = STATE.tournamentData && _expanded.tid === STATE.tournamentData.id;
-    if (sameT && _expanded.id === -1) expandedId = -1;
-    else if (sameT && _expanded.id != null && matches.some(x => x.id === _expanded.id)) expandedId = _expanded.id;
-    else { const f = matches.find(x => !x.completed && !x.voided); expandedId = f ? f.id : -1; }
+    if (sameT && _expanded.id != null && matches.some(x => x.id === _expanded.id)) expandedId = _expanded.id;
   }
 
   const matchesHTML = matches.map((m, idx) => {
@@ -2222,7 +2233,7 @@ function renderMatchesList(matches, hasAdmin = false) {
     const redWon = isDone && bScore !== null && rScore !== null && rScore > bScore;
 
     // 操作模式下：只有被選到的那一局顯示操作按鈕，其他局顯示成唯讀比分卡（跟觀賽模式一樣），點一下就切換過去
-    const showAdmin = hasAdmin && m.id === expandedId;
+    const showAdmin = canScore && m.id === expandedId;
 
     // Score display: Editable inputs in Admin Mode with steppers, read-only scoreboard in Viewer Mode
     let scoreHTML = '';
@@ -2358,7 +2369,7 @@ function renderMatchesList(matches, hasAdmin = false) {
     }
 
     return `
-          <div ${(hasAdmin && !showAdmin) ? `onclick="expandMatchCard(${Number(m.id)})" ` : ''}class="glass-card hover-lift rounded-2xl p-3.5 sm:p-4 border ${(hasAdmin && !showAdmin) ? 'cursor-pointer ' : ''}${showAdmin ? '' : isVoided ? 'border-rose-500/30 bg-rose-500/5' : (isDone && !hasAdmin) ? 'border-emerald-500/40 shadow-sm' : ''} transition space-y-3"${showAdmin ? ' style="border:2px solid #10b981;box-shadow:0 0 0 4px rgba(16,185,129,.2),0 12px 28px rgba(16,185,129,.28);transform:translateY(-3px)"' : ''}>
+          <div ${(canScore && !showAdmin) ? `onclick="expandMatchCard(${Number(m.id)})" ` : ''}class="glass-card hover-lift rounded-2xl p-3.5 sm:p-4 border ${(canScore && !showAdmin) ? 'cursor-pointer ' : ''}${showAdmin ? '' : isVoided ? 'border-rose-500/30 bg-rose-500/5' : (isDone && !canScore) ? 'border-emerald-500/40 shadow-sm' : ''} transition space-y-3"${showAdmin ? ' style="border:2px solid #10b981;box-shadow:0 0 0 4px rgba(16,185,129,.2),0 12px 28px rgba(16,185,129,.28);transform:translateY(-3px)"' : ''}>
             <!-- Game Header -->
             <div class="flex items-center justify-between">
               <span ${showAdmin ? `onclick="collapseMatchCard()" ` : ''}class="text-xs sm:text-sm font-display font-extrabold flex items-center gap-1.5 ${showAdmin ? 'cursor-pointer' : ''}">
@@ -2421,8 +2432,8 @@ function renderMatchesList(matches, hasAdmin = false) {
 async function toggleVoidMatch(matchId) {
   const tData = STATE.tournamentData;
   if (!tData || !tData.matches) return;
-  if (!isTournamentAdmin(tData)) {
-    showToast(STATE.lang === "zh-TW" ? "請先點擊「開啟操作」！" : "Please enable controls first!", "warning");
+  if (!canScoreTournament(tData)) {
+    showToast(STATE.lang === "zh-TW" ? "賽事已完賽，無法修改" : "This event is finished", "warning");
     return;
   }
 
@@ -2799,7 +2810,7 @@ function openAddMatchModal() {
   if (!tData) return;
 
   if (!isTournamentAdmin(tData)) {
-    showToast(STATE.lang === "zh-TW" ? "請先點擊「開啟操作」！" : "Please enable controls first!", "warning");
+    showToast(STATE.lang === "zh-TW" ? "請先點擊「進階操作」！" : "Please enable Advanced first!", "warning");
     return;
   }
 
@@ -2852,7 +2863,7 @@ async function submitAddMatch() {
   const tData = STATE.tournamentData;
   if (!tData) return;
   if (!isTournamentAdmin(tData)) {
-    showToast(STATE.lang === "zh-TW" ? "請先開啟操作模式！" : "Please enable controls first!", "warning");
+    showToast(STATE.lang === "zh-TW" ? "請先點擊「進階操作」！" : "Please enable Advanced first!", "warning");
     return;
   }
   const isTeam = getTournamentIsTeamMode(tData);
@@ -2934,7 +2945,7 @@ function addLivePlayerPrompt() {
   if (!tData) return;
 
   if (!isTournamentAdmin(tData)) {
-    showToast(STATE.lang === "zh-TW" ? "請先點擊「開啟操作」！" : "Please enable controls first!", "warning");
+    showToast(STATE.lang === "zh-TW" ? "請先點擊「進階操作」！" : "Please enable Advanced first!", "warning");
     return;
   }
 
@@ -3028,8 +3039,8 @@ async function saveMatchScore(matchId) {
   const tObj = STATE.tournamentData;
   if (!tObj || !tObj.matches) return;
 
-  if (!isTournamentAdmin(tObj)) {
-    showToast(STATE.lang === "zh-TW" ? "請先點擊「開啟操作」以輸入比分！" : "Please enable controls to enter scores!", "warning");
+  if (!canScoreTournament(tObj)) {
+    showToast(STATE.lang === "zh-TW" ? "賽事已完賽，無法修改" : "This event is finished", "warning");
     return;
   }
 
