@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-15";
+} from "./utils.js?v=20261212-16";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-15";
+} from "./scheduler.js?v=20261212-16";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-15";
+} from "./globals.js?v=20261212-16";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2397,10 +2397,10 @@ function renderMatchesList(matches, hasAdmin = false, canScore = false) {
   if (allScored && !isFinished && hasAdmin) {
     const isZh = STATE.lang === "zh-TW";
     completionCardHTML = `
-      <div class="glass-card rounded-2xl p-4 sm:p-5 border-2 border-amber-500/60 bg-gradient-to-r from-amber-500/15 via-amber-500/5 to-transparent flex flex-col sm:flex-row items-center justify-between gap-3 shadow-lg">
-        <div class="flex items-center gap-3 w-full sm:w-auto">
-          <div class="w-12 h-12 rounded-2xl bg-amber-500/20 text-amber-500 border border-amber-500/40 flex items-center justify-center shrink-0 shadow-sm">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500">
+      <div class="glass-card rounded-2xl p-3 sm:p-4 border-2 border-amber-500/60 bg-gradient-to-r from-amber-500/15 via-amber-500/5 to-transparent flex items-center justify-between gap-3 shadow-lg">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-amber-500/20 text-amber-500 border border-amber-500/40 flex items-center justify-center shrink-0 shadow-sm">
+            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="text-amber-500">
               <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
               <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
               <path d="M4 22h16"/>
@@ -2408,18 +2408,11 @@ function renderMatchesList(matches, hasAdmin = false, canScore = false) {
               <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" fill="#f59e0b" fill-opacity="0.3"/>
             </svg>
           </div>
-          <div>
-            <h4 class="font-bold text-sm sm:text-base text-stone-900 dark:text-white">${isZh ? "所有場次比分已登錄完成！" : "All games have been scored!"}</h4>
-          </div>
+          <h4 class="font-bold text-sm text-stone-900 dark:text-white leading-snug">${isZh ? "所有場次比分已登錄完成！" : "All games have been scored!"}</h4>
         </div>
-        <div class="grid grid-cols-2 gap-2 w-full sm:w-auto shrink-0">
-          <button type="button" onclick="openAddMatchModal()" class="px-4 py-2.5 rounded-xl border-2 border-amber-500/60 bg-white dark:bg-slate-800 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm active:scale-95 transition cursor-pointer">
-            <i data-lucide="plus-circle" class="w-4 h-4"></i> ${isZh ? "新增場次" : "Add Game"}
-          </button>
-          <button type="button" onclick="completeTournamentAndReturn()" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition cursor-pointer">
-            <i data-lucide="check-circle-2" class="w-4 h-4"></i> ${isZh ? "結束賽事" : "End Event"}
-          </button>
-        </div>
+        <button type="button" onclick="completeTournamentAndReturn()" class="shrink-0 px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-white font-black text-xs flex items-center justify-center gap-1.5 shadow-md active:scale-95 transition cursor-pointer whitespace-nowrap">
+          <i data-lucide="check-circle-2" class="w-4 h-4"></i> ${isZh ? "結束賽事" : "End Event"}
+        </button>
       </div>
     `;
   }
