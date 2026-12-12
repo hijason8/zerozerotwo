@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-13";
+} from "./utils.js?v=20261212-14";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-13";
+} from "./scheduler.js?v=20261212-14";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-13";
+} from "./globals.js?v=20261212-14";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2171,6 +2171,12 @@ function expandMatchCard(matchId) {
   if (STATE.tournamentData) renderLiveUI(STATE.tournamentData);
 }
 function collapseMatchCard() { expandMatchCard(-1); }
+// 再點一次被選到的那一局（按鈕、輸入格以外的地方）就退出記分
+function tapSelectedMatchCard(e) {
+  if (e && e.target && e.target.closest && e.target.closest("button, input, a, label")) return;
+  collapseMatchCard();
+}
+window.tapSelectedMatchCard = tapSelectedMatchCard;
 function resetExpandedMatch() { _expanded.id = null; } // 完賽／取消之後，取消選取，回到乾淨的比分卡
 window.expandMatchCard = expandMatchCard;
 window.collapseMatchCard = collapseMatchCard;
@@ -2369,10 +2375,10 @@ function renderMatchesList(matches, hasAdmin = false, canScore = false) {
     }
 
     return `
-          <div ${(canScore && !showAdmin) ? `onclick="expandMatchCard(${Number(m.id)})" ` : ''}class="glass-card hover-lift rounded-2xl p-3.5 sm:p-4 border ${(canScore && !showAdmin) ? 'cursor-pointer ' : ''}${showAdmin ? '' : isVoided ? 'border-rose-500/30 bg-rose-500/5' : (isDone && !canScore) ? 'border-emerald-500/40 shadow-sm' : ''} transition space-y-3"${showAdmin ? ' style="border:2px solid #10b981;box-shadow:0 0 0 4px rgba(16,185,129,.2),0 12px 28px rgba(16,185,129,.28);transform:translateY(-3px)"' : ''}>
+          <div ${(canScore && !showAdmin) ? `onclick="expandMatchCard(${Number(m.id)})" ` : (showAdmin ? 'onclick="tapSelectedMatchCard(event)" ' : '')}class="glass-card hover-lift rounded-2xl p-3.5 sm:p-4 border ${canScore ? 'cursor-pointer ' : ''}${showAdmin ? '' : isVoided ? 'border-rose-500/30 bg-rose-500/5' : (isDone && !canScore) ? 'border-emerald-500/40 shadow-sm' : ''} transition space-y-3"${showAdmin ? ' style="border:2px solid #10b981;box-shadow:0 0 0 4px rgba(16,185,129,.2),0 12px 28px rgba(16,185,129,.28);transform:translateY(-3px)"' : ''}>
             <!-- Game Header -->
             <div class="flex items-center justify-between">
-              <span ${showAdmin ? `onclick="collapseMatchCard()" ` : ''}class="text-xs sm:text-sm font-display font-extrabold flex items-center gap-1.5 ${showAdmin ? 'cursor-pointer' : ''}">
+              <span class="text-xs sm:text-sm font-display font-extrabold flex items-center gap-1.5">
                 <span class="w-6 h-6 rounded-lg card-inner text-emerald-600 dark:text-emerald-400 text-xs flex items-center justify-center font-mono border font-black">${Number(m.id)}</span>
                 ${STATE.lang === 'zh-TW' ? `第 ${Number(m.id)} 局` : `Game ${Number(m.id)}`}
                 ${showAdmin ? '<i data-lucide="chevron-up" class="w-4 h-4 sub-text"></i>' : ''}
