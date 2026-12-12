@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-19";
+} from "./utils.js?v=20261212-20";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-19";
+} from "./scheduler.js?v=20261212-20";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-19";
+} from "./globals.js?v=20261212-20";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -1767,8 +1767,8 @@ async function completeTournamentAndReturn() {
       : `${uncompletedCount} games not played yet. End early and archive?`;
   } else {
     confirmMsg = STATE.lang === "zh-TW"
-      ? `完賽後無法再修正分數。`
-      : `Scores can't be changed after finishing.`;
+      ? `⚠️ 完賽後分數凍結`
+      : `⚠️ Scores freeze after finishing`;
   }
 
   if (!confirm(confirmMsg)) return;
