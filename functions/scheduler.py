@@ -232,7 +232,7 @@ def generate_doubles_schedule(
                         if consecutive_plays[p] >= 2:
                             streak_cost += 5000
                         elif consecutive_plays[p] == 1:
-                            streak_cost += 50
+                            streak_cost += 300  # 剛打完又上場：加重處罰，讓連打盡量變 0
 
                         rests = consecutive_rests[p]
                         if rests >= 3:
@@ -310,7 +310,7 @@ def generate_doubles_schedule(
     best_matches = []
     best_cost = float("inf")
 
-    for _ in range(20):
+    for _ in range(30):
         res = run_single_simulation()
         played = list(res["games_played"].values())
         spread = max(played) - min(played)
@@ -333,7 +333,18 @@ def generate_doubles_schedule(
                 if len(m1_act.intersection(m2_act)) >= 4:
                     short_term_quad_repeats += 1
 
-        cost = (10000000 if spread > 1 else 0) + (repeats * 100000) + (short_term_quad_repeats * 50000)
+        # 連打次數（上一局剛打完、這一局又上場的人次）：挑最佳賽程時也要算進去
+        back_to_back = 0
+        for i in range(1, len(matches_list)):
+            prev_act = set(matches_list[i - 1].get("active", []))
+            back_to_back += len(prev_act.intersection(matches_list[i].get("active", [])))
+
+        cost = (
+            (10000000 if spread > 1 else 0)
+            + (repeats * 100000)
+            + (short_term_quad_repeats * 50000)
+            + (back_to_back * 3000)
+        )
         if cost < best_cost:
             best_cost = cost
             best_matches = res["matches"]
