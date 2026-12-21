@@ -495,7 +495,7 @@ export function generateRoundRobinSchedule(playersList, durationHours = 2.0, est
                 let restReward = 0;
                 four.forEach(player => {
                   if (consecutivePlays[player] >= 2) streakCost += 5000;
-                  else if (consecutivePlays[player] === 1) streakCost += 50;
+                  else if (consecutivePlays[player] === 1) streakCost += 300; // 剛打完又上場：加重處罰，讓連打盡量變 0
 
                   // 當連續休息達到 3 局以上，啟動階梯式救援獎勵，避免板凳坐穿
                   const rests = consecutiveRests[player];
@@ -578,7 +578,7 @@ export function generateRoundRobinSchedule(playersList, durationHours = 2.0, est
   }
 
   // 多次重啟 (Multi-Restart) 全域尋優：在毫秒內尋找全域最優賽程
-  const NUM_RESTARTS = 20;
+  const NUM_RESTARTS = 60;
   let bestGlobalMatches = null;
   let bestGlobalCost = Infinity;
 
@@ -610,7 +610,14 @@ export function generateRoundRobinSchedule(playersList, durationHours = 2.0, est
       }
     }
 
-    const globalCost = (spread > 1 ? 10000000 : 0) + (totalPartnerRepeats * 100000) + (shortTermQuadRepeats * 50000);
+    // 連打次數（上一局剛打完、這一局又上場的人次）：挑最佳賽程時也要算進去
+    let backToBack = 0;
+    for (let i = 1; i < matchesList.length; i++) {
+      const prev = matchesList[i - 1].active;
+      backToBack += matchesList[i].active.filter(x => prev.includes(x)).length;
+    }
+
+    const globalCost = (spread > 1 ? 10000000 : 0) + (totalPartnerRepeats * 100000) + (shortTermQuadRepeats * 50000) + (backToBack * 3000);
     if (globalCost < bestGlobalCost) {
       bestGlobalCost = globalCost;
       bestGlobalMatches = schedule.matches;
