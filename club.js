@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-27";
+import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-28";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -26,7 +26,7 @@ import {
   openLineLoginPromptModal,
   addUserClubToFirebase,
   populateCreateClubSelect
-} from "./globals.js?v=20261212-27";
+} from "./globals.js?v=20261212-28";
 
 const isTransientPlayer = (name) => {
   if (typeof window !== "undefined" && typeof window.isTransientPlayer === "function") {
@@ -3562,12 +3562,6 @@ const isTransientPlayer = (name) => {
         return;
       }
 
-      const loginCell = (label, n) => `
-        <div class="card-inner border rounded-xl px-2 py-2 text-center">
-          <div class="text-[11px] sub-text">${label}</div>
-          <div class="font-mono font-black text-base text-[#06C755]">${n}</div>
-        </div>`;
-
       const foldRow = (summaryHtml, bodyHtml) => `
         <details class="admin-fold">
           <summary class="flex items-start gap-2 cursor-pointer select-none">
@@ -3577,30 +3571,52 @@ const isTransientPlayer = (name) => {
           <div class="pt-2.5">${bodyHtml}</div>
         </details>`;
 
-      const fmtTime = (ms) => { try { return new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Taipei" }); } catch (e) { return ""; } };
-      const todayList = Array.isArray(data.todayUsers) ? data.todayUsers : [];
-      const todayHtml = todayList.length ? `
-        <div class="mt-2.5">
-          <div class="text-[11px] sub-text mb-1">${isZh ? "今天誰在用（最近開啟時間）" : "Active today (last opened)"}</div>
-          <div class="card-inner border rounded-xl px-2.5 py-1 max-h-64 overflow-y-auto divide-y" style="--tw-divide-opacity:.4">
-            ${todayList.map(u => `<div class="flex items-center justify-between gap-2 py-1 text-xs"><span class="truncate">${escapeHTML(u.name || "")}</span><span class="font-mono sub-text shrink-0">${fmtTime(u.at)}</span></div>`).join("")}
-          </div>
-        </div>` : "";
+      const dayMs = 24 * 60 * 60 * 1000;
+      const nowMs = Date.now();
+      const recent = Array.isArray(data.recentUsers) ? data.recentUsers : [];
+      const periods = {
+        today: { label: isZh ? "今天" : "Today", n: data.activeToday, list: recent.filter(u => u.at >= (data.todayStartMs || 0)) },
+        d7: { label: isZh ? "7 天內" : "7 days", n: data.active7d, list: recent.filter(u => nowMs - u.at <= 7 * dayMs) },
+        d30: { label: isZh ? "30 天內" : "30 days", n: data.active30d, list: recent }
+      };
+      const fmtAt = (ms, withDate) => {
+        try {
+          const o = { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Taipei" };
+          if (withDate) { o.month = "numeric"; o.day = "numeric"; }
+          return new Date(ms).toLocaleString("en-GB", o).replace(",", "");
+        } catch (e) { return ""; }
+      };
 
       const loginBody = `
-        <div class="grid grid-cols-3 gap-2">
-          ${loginCell(isZh ? "今天" : "Today", data.activeToday)}
-          ${loginCell(isZh ? "7 天內" : "7 days", data.active7d)}
-          ${loginCell(isZh ? "30 天內" : "30 days", data.active30d)}
+        <div class="grid grid-cols-3 gap-2" id="admin-login-tabs">
+          ${Object.keys(periods).map(k => `
+            <button type="button" data-p="${k}" class="card-inner border rounded-xl px-2 py-2 text-center">
+              <div class="text-[11px] sub-text">${periods[k].label}</div>
+              <div class="font-mono font-black text-base text-[#06C755]">${periods[k].n}</div>
+            </button>`).join("")}
         </div>
-        <p class="text-[10px] sub-text mt-1.5">${isZh ? "各時間內有登入過的人數（7 天、30 天包含今天）" : "Accounts that logged in within each period"}</p>${todayHtml}`;
+        <div id="admin-login-list" class="mt-2"></div>
+        <p class="text-[10px] sub-text mt-1.5">${isZh ? "點上面的數字看名單（顯示名稱＋最近開啟時間）" : "Tap a number to see who (name + last opened)"}</p>`;
 
       box.innerHTML = `
         <h3 class="text-sm font-bold flex items-center gap-1.5"><i data-lucide="filter" class="w-4 h-4 text-[#06C755]"></i>${isZh ? "會員統計" : "Members"}</h3>
         ${foldRow(`<div class="flex items-baseline justify-between gap-2 text-xs"><span class="font-semibold">${isZh ? "用 LINE 登入過" : "Logged in with LINE"}</span><span class="font-mono font-black text-sm text-[#06C755]">${data.totalUsers}<span class="sub-text font-normal text-[11px]"> ${isZh ? "人" : ""}</span></span></div>`, loginBody)}
-        <p class="text-[10px] sub-text">${isZh ? "依 LINE 帳號、不重複；名單只有今天的人、只有管理員看得到。" : "Unique LINE accounts. Names shown for today only, admin-only."}</p>
+        <p class="text-[10px] sub-text">${isZh ? "依 LINE 帳號、不重複；名單只有管理員看得到。" : "Unique LINE accounts. Names are admin-only."}</p>
       `;
       if (window.lucide) lucide.createIcons({ root: box });
+
+      let openKey = null;
+      const listEl = box.querySelector("#admin-login-list");
+      const tabBtns = box.querySelectorAll("#admin-login-tabs button");
+      const paint = () => {
+        tabBtns.forEach(btn => { btn.style.outline = btn.dataset.p === openKey ? "2px solid #06C755" : "none"; });
+        if (!openKey) { listEl.innerHTML = ""; return; }
+        const p = periods[openKey];
+        listEl.innerHTML = p.list.length
+          ? `<div class="card-inner border rounded-xl px-2.5 py-1 max-h-64 overflow-y-auto">${p.list.map(u => `<div class="flex items-center justify-between gap-2 py-1 text-xs"><span class="truncate">${escapeHTML(u.name || "")}</span><span class="font-mono sub-text shrink-0">${fmtAt(u.at, openKey !== "today")}</span></div>`).join("")}</div>`
+          : `<div class="text-xs sub-text">${isZh ? "沒有人" : "No one"}</div>`;
+      };
+      tabBtns.forEach(btn => btn.addEventListener("click", () => { openKey = openKey === btn.dataset.p ? null : btn.dataset.p; paint(); }));
     }
 
     // 改名後同步這支手機上的快取（雲端已由後端搬移）：賽事、成員、說明、我的社團、已驗證的密碼

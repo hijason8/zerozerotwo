@@ -1298,7 +1298,7 @@ def aiReportSummary(req: https_fn.Request) -> https_fn.Response:
 
 
 # ============================================================
-# 4b. HTTP REST API: 管理員會員統計（人數＋今天登入者的顯示名稱與時間；不回傳 LINE 代號）
+# 4b. HTTP REST API: 管理員會員統計（人數＋30 天內登入者的顯示名稱與時間；不回傳 LINE 代號）
 # ============================================================
 @https_fn.on_request(cors=CORS_CONFIG, invoker="public")
 def adminUserStats(req: https_fn.Request) -> https_fn.Response:
@@ -1346,7 +1346,7 @@ def adminUserStats(req: https_fn.Request) -> https_fn.Response:
         active_today = active_7d = active_30d = 0
         joined_any = 0
         joined_by_club: Dict[str, int] = {c: 0 for c in existing_clubs}
-        today_users = []
+        recent_users = []
         for uid, u in users.items():
             if not isinstance(u, dict):
                 continue
@@ -1354,11 +1354,11 @@ def adminUserStats(req: https_fn.Request) -> https_fn.Response:
             if isinstance(last, (int, float)):
                 if last >= today_start_ms:
                     active_today += 1
-                    today_users.append({"name": str(u.get("displayName") or "LINE 球友")[:30], "at": int(last)})
                 if now_ms - last <= 7 * day_ms:
                     active_7d += 1
                 if now_ms - last <= 30 * day_ms:
                     active_30d += 1
+                    recent_users.append({"name": str(u.get("displayName") or "LINE 球友")[:30], "at": int(last)})
             my_clubs = u.get("myClubs") or {}
             joined = [urllib.parse.unquote(k) for k, v in my_clubs.items() if v] if isinstance(my_clubs, dict) else []
             joined = [c for c in joined if c in existing_clubs]
@@ -1371,11 +1371,12 @@ def adminUserStats(req: https_fn.Request) -> https_fn.Response:
             [{"club": c, "joined": joined_by_club.get(c, 0), "bound": len(bound_by_club.get(c, set()))} for c in existing_clubs],
             key=lambda x: (-x["joined"], x["club"])
         )
-        today_users.sort(key=lambda x: -x["at"])
+        recent_users.sort(key=lambda x: -x["at"])
         return _resp({
             "ok": True,
             "totalUsers": total,
-            "todayUsers": today_users[:200],
+            "todayStartMs": today_start_ms,
+            "recentUsers": recent_users[:600],
             "activeToday": active_today,
             "active7d": active_7d,
             "active30d": active_30d,
