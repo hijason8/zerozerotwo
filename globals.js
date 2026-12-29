@@ -132,7 +132,7 @@ export const encodeClubKey = (name) => {
   return encodeURIComponent(String(name || "").trim());
 };
 
-export { escapeJsAttr as safeEscape } from "./utils.js?v=20261212-29";
+export { escapeJsAttr as safeEscape } from "./utils.js?v=20261212-30";
 
 export const saveToLocalTournaments = (...args) => {
   if (typeof window !== "undefined" && typeof window.saveToLocalTournaments === "function") {
