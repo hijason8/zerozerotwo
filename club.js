@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-29";
+import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-30";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -26,7 +26,7 @@ import {
   openLineLoginPromptModal,
   addUserClubToFirebase,
   populateCreateClubSelect
-} from "./globals.js?v=20261212-29";
+} from "./globals.js?v=20261212-30";
 
 const isTransientPlayer = (name) => {
   if (typeof window !== "undefined" && typeof window.isTransientPlayer === "function") {
@@ -3596,13 +3596,11 @@ const isTransientPlayer = (name) => {
             </button>`).join("")}
         </div>
         <div id="admin-login-list" class="mt-2"></div>
-        <button type="button" id="admin-export-btn" class="mt-2 w-full text-xs font-semibold border rounded-xl py-2 card-inner">${isZh ? "查看／下載完整名單（含帳號、大頭貼）" : "Full member list (with IDs & avatars)"}</button>
-        <p class="text-[10px] sub-text mt-1.5">${isZh ? "點上面的數字看名單（顯示名稱＋最近開啟時間）" : "Tap a number to see who (name + last opened)"}</p>`;
+        <div class="mt-2 text-right"><button type="button" id="admin-export-btn" class="text-[11px] sub-text underline">${isZh ? "下載" : "Download"}</button></div>`;
 
       box.innerHTML = `
         <h3 class="text-sm font-bold flex items-center gap-1.5"><i data-lucide="filter" class="w-4 h-4 text-[#06C755]"></i>${isZh ? "會員統計" : "Members"}</h3>
         ${foldRow(`<div class="flex items-baseline justify-between gap-2 text-xs"><span class="font-semibold">${isZh ? "用 LINE 登入過" : "Logged in with LINE"}</span><span class="font-mono font-black text-sm text-[#06C755]">${data.totalUsers}<span class="sub-text font-normal text-[11px]"> ${isZh ? "人" : ""}</span></span></div>`, loginBody)}
-        <p class="text-[10px] sub-text">${isZh ? "依 LINE 帳號、不重複；名單只有管理員看得到。" : "Unique LINE accounts. Names are admin-only."}</p>
       `;
       if (window.lucide) lucide.createIcons({ root: box });
 
