@@ -1298,7 +1298,7 @@ def aiReportSummary(req: https_fn.Request) -> https_fn.Response:
 
 
 # ============================================================
-# 4b. HTTP REST API: 管理員會員統計（人數＋30 天內登入者的顯示名稱與時間；不回傳 LINE 代號）
+# 4b. HTTP REST API: 管理員會員統計（人數＋30 天內登入者名稱與時間；body.full=true 時另回傳完整名單含 LINE 代號與大頭貼，僅限管理員 PIN）
 # ============================================================
 @https_fn.on_request(cors=CORS_CONFIG, invoker="public")
 def adminUserStats(req: https_fn.Request) -> https_fn.Response:
@@ -1347,10 +1347,19 @@ def adminUserStats(req: https_fn.Request) -> https_fn.Response:
         joined_any = 0
         joined_by_club: Dict[str, int] = {c: 0 for c in existing_clubs}
         recent_users = []
+        want_full = body.get("full") is True
+        all_users = []
         for uid, u in users.items():
             if not isinstance(u, dict):
                 continue
             last = u.get("lastLoginAt") or 0
+            if want_full:
+                all_users.append({
+                    "name": str(u.get("displayName") or "LINE 球友")[:60],
+                    "uid": str(uid),
+                    "pic": str(u.get("pictureUrl") or ""),
+                    "at": int(last) if isinstance(last, (int, float)) else 0
+                })
             if isinstance(last, (int, float)):
                 if last >= today_start_ms:
                     active_today += 1
@@ -1372,11 +1381,13 @@ def adminUserStats(req: https_fn.Request) -> https_fn.Response:
             key=lambda x: (-x["joined"], x["club"])
         )
         recent_users.sort(key=lambda x: -x["at"])
+        all_users.sort(key=lambda x: -x["at"])
         return _resp({
             "ok": True,
             "totalUsers": total,
             "todayStartMs": today_start_ms,
             "recentUsers": recent_users[:600],
+            **({"allUsers": all_users} if want_full else {}),
             "activeToday": active_today,
             "active7d": active_7d,
             "active30d": active_30d,
