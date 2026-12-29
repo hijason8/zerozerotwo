@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-24";
+import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-26";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -26,7 +26,7 @@ import {
   openLineLoginPromptModal,
   addUserClubToFirebase,
   populateCreateClubSelect
-} from "./globals.js?v=20261212-24";
+} from "./globals.js?v=20261212-26";
 
 const isTransientPlayer = (name) => {
   if (typeof window !== "undefined" && typeof window.isTransientPlayer === "function") {
@@ -3562,39 +3562,33 @@ const isTransientPlayer = (name) => {
         return;
       }
 
-      const pct = (n, d) => (d > 0 ? Math.round((n / d) * 100) : 0);
-      const step = (label, n, base, color) => `
-        <div class="space-y-1">
-          <div class="flex items-baseline justify-between gap-2 text-xs">
-            <span class="font-semibold">${label}</span>
-            <span class="font-mono font-black text-sm ${color}">${n}<span class="sub-text font-normal text-[11px]"> ${isZh ? "人" : ""}${base !== null ? `（${pct(n, base)}%）` : ""}</span></span>
-          </div>
-          <div class="h-2 rounded-full bg-stone-200/70 dark:bg-slate-800 overflow-hidden">
-            <div class="h-full rounded-full ${color.replace("text-", "bg-")}" style="width:${base ? pct(n, base) : 100}%"></div>
-          </div>
+      const loginCell = (label, n) => `
+        <div class="card-inner border rounded-xl px-2 py-2 text-center">
+          <div class="text-[11px] sub-text">${label}</div>
+          <div class="font-mono font-black text-base text-[#06C755]">${n}</div>
         </div>`;
 
-      const rows = (data.perClub || []).map(c => `
-        <tr class="border-t border-stone-200/60 dark:border-slate-800">
-          <td class="py-1.5 pr-2 truncate max-w-[160px]">${escapeHTML(c.club)}</td>
-          <td class="py-1.5 pl-2 text-center font-mono">${c.joined}</td>
-        </tr>`).join("");
+      const foldRow = (summaryHtml, bodyHtml) => `
+        <details class="admin-fold">
+          <summary class="flex items-start gap-2 cursor-pointer select-none">
+            <div class="flex-1 min-w-0">${summaryHtml}</div>
+            <i data-lucide="chevron-down" class="admin-fold-chev w-4 h-4 sub-text mt-0.5 shrink-0"></i>
+          </summary>
+          <div class="pt-2.5">${bodyHtml}</div>
+        </details>`;
+
+      const loginBody = `
+        <div class="grid grid-cols-3 gap-2">
+          ${loginCell(isZh ? "今天" : "Today", data.activeToday)}
+          ${loginCell(isZh ? "7 天內" : "7 days", data.active7d)}
+          ${loginCell(isZh ? "30 天內" : "30 days", data.active30d)}
+        </div>
+        <p class="text-[10px] sub-text mt-1.5">${isZh ? "各時間內有登入過的人數（7 天、30 天包含今天）" : "Accounts that logged in within each period"}</p>`;
 
       box.innerHTML = `
-        <div class="flex items-center justify-between gap-2">
-          <h3 class="text-sm font-bold flex items-center gap-1.5"><i data-lucide="filter" class="w-4 h-4 text-[#06C755]"></i>${isZh ? "會員統計（依 LINE 帳號，不重複）" : "Members (unique LINE accounts)"}</h3>
-          <span class="text-[10px] sub-text">${isZh ? `今天 ${data.activeToday}・7 天 ${data.active7d}・30 天 ${data.active30d} 人登入` : `Today ${data.activeToday} · 7d ${data.active7d} · 30d ${data.active30d}`}</span>
-        </div>
-        ${step(isZh ? "① 用 LINE 登入過" : "① Logged in with LINE", data.totalUsers, null, "text-[#06C755]")}
-        ${step(isZh ? "② 加入至少一個社團" : "② Joined a club", data.joinedAnyClub, data.totalUsers, "text-amber-500")}
-        ${rows ? `
-          <div class="overflow-x-auto">
-            <table class="w-full text-xs">
-              <thead><tr class="sub-text text-[11px]"><th class="text-left py-1 pr-2">${isZh ? "社團" : "Club"}</th><th class="py-1 pl-2">${isZh ? "加入" : "Joined"}</th></tr></thead>
-              <tbody>${rows}</tbody>
-            </table>
-          </div>` : ""}
-        <p class="text-[10px] sub-text">${isZh ? "只顯示人數，不顯示任何名字。百分比以「登入過」的人數為基準。" : "Counts only, no names. Percentages are of logged-in accounts."}</p>
+        <h3 class="text-sm font-bold flex items-center gap-1.5"><i data-lucide="filter" class="w-4 h-4 text-[#06C755]"></i>${isZh ? "會員統計" : "Members"}</h3>
+        ${foldRow(`<div class="flex items-baseline justify-between gap-2 text-xs"><span class="font-semibold">${isZh ? "用 LINE 登入過" : "Logged in with LINE"}</span><span class="font-mono font-black text-sm text-[#06C755]">${data.totalUsers}<span class="sub-text font-normal text-[11px]"> ${isZh ? "人" : ""}</span></span></div>`, loginBody)}
+        <p class="text-[10px] sub-text">${isZh ? "依 LINE 帳號、不重複；只顯示人數，不顯示任何名字。" : "Unique LINE accounts. Counts only, no names."}</p>
       `;
       if (window.lucide) lucide.createIcons({ root: box });
     }
