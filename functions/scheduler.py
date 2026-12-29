@@ -587,6 +587,8 @@ def generate_team_schedule(teams_list: List[str], custom_total_games: int = 0) -
         random.shuffle(shuffled)  # 沒有實力資料可分時，隨機決定位置最公平
         out = []
         for idx, (a, b) in enumerate(_team_partial_pairs(shuffled, custom_total_games), start=1):
+            if n == 2 and idx % 2 == 0:
+                a, b = b, a  # 只有兩隊時，藍紅方輪流
             out.append({
                 "id": idx,
                 "roundName": f"Game {idx}",

@@ -216,7 +216,7 @@ def generateSchedule(req: https_fn.Request) -> https_fn.Response:
 
         unique_players = list(dict.fromkeys(str(p).strip() for p in players if str(p).strip()))
         fmt = body.get("format", "doubles")
-        min_units = 2 if fmt == "singles" else 4
+        min_units = 2 if fmt in ("singles", "team") else 4
         if len(unique_players) < min_units:
             return https_fn.Response(
                 json.dumps({"error": f"參賽名單至少需 {min_units} 人/隊"}),

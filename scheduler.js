@@ -267,7 +267,10 @@ export function generateTeamRoundRobinSchedule(teamsList, customTotalGames = 0) 
       const j = Math.floor(Math.random() * (i + 1));
       [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
     }
-    return teamPartialPairs(shuffled, customTotalGames).map(([a, b], idx) => ({
+    return teamPartialPairs(shuffled, customTotalGames).map(([a0, b0], idx) => {
+      const swap = n === 2 && idx % 2 === 1; // 只有兩隊時，藍紅方輪流
+      const a = swap ? b0 : a0, b = swap ? a0 : b0;
+      return {
       id: idx + 1,
       roundName: `Game ${idx + 1}`,
       blue: [a],
@@ -277,7 +280,8 @@ export function generateTeamRoundRobinSchedule(teamsList, customTotalGames = 0) 
       redScore: null,
       completed: false,
       voided: false
-    }));
+    };
+    });
   }
 
   const matches = [];
