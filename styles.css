@@ -350,3 +350,9 @@ textarea {
 #tv-screen .tv-rotate-t { font-size: 24px; font-weight: 900; }
 #tv-screen .tv-rotate-s { font-size: 14px; opacity: .65; line-height: 1.5; }
 @keyframes tvRotate { 0%, 25% { transform: rotate(0); } 60%, 100% { transform: rotate(-90deg); } }
+
+/* 管理員頁可收折區塊 */
+.admin-fold > summary{list-style:none}
+.admin-fold > summary::-webkit-details-marker{display:none}
+.admin-fold-chev{transition:transform .15s}
+.admin-fold[open] > summary .admin-fold-chev{transform:rotate(180deg)}
