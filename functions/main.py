@@ -236,7 +236,7 @@ def generateSchedule(req: https_fn.Request) -> https_fn.Response:
                 custom_total_games=custom_total_games
             )
         elif fmt == "team":
-            matches = generate_team_schedule(teams_list=unique_players)
+            matches = generate_team_schedule(teams_list=unique_players, custom_total_games=custom_total_games)
         else:
             matches = generate_doubles_schedule(
                 players_list=unique_players,

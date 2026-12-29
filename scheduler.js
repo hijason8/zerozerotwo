@@ -216,10 +216,69 @@ function generateBalancedSinglesSchedule(playersList, totalRounds) {
   });
 }
 
-// Helper: 隊伍對抗全循環對戰表 (1 隊 vs 1 隊)
-export function generateTeamRoundRobinSchedule(teamsList) {
+// 隊伍對抗「只打部分局」的配對（與雲端 functions/scheduler.py 相同）：每隊場數完全相同
+function teamPartialPairs(teams, totalGames) {
+  const n = teams.length;
+  const k = Math.floor((2 * totalGames) / n);
+  const pairs = [];
+  if (n % 2 === 0) {
+    const list = [...teams];
+    const half = n / 2;
+    for (let r = 0; r < k; r++) {
+      for (let i = 0; i < half; i++) pairs.push([list[i], list[n - 1 - i]]);
+      list.splice(1, 0, list.pop());
+    }
+    return pairs;
+  }
+  const span = (n - 1) / 2;
+  const raw = [];
+  for (let j = 0; j < Math.floor(k / 2); j++) {
+    const d = (j % span) + 1;
+    for (let i = 0; i < n; i++) raw.push([teams[i], teams[(i + d) % n]]);
+  }
+  const last = {};
+  const remaining = [...raw];
+  let step = 0;
+  while (remaining.length) {
+    let bestIdx = 0, bestMin = -Infinity, bestSum = -Infinity;
+    remaining.forEach(([a, b], idx) => {
+      const ra = step - (a in last ? last[a] : -1e6);
+      const rb = step - (b in last ? last[b] : -1e6);
+      const mn = Math.min(ra, rb), sm = ra + rb;
+      if (mn > bestMin || (mn === bestMin && sm > bestSum)) { bestIdx = idx; bestMin = mn; bestSum = sm; }
+    });
+    const [a, b] = remaining.splice(bestIdx, 1)[0];
+    pairs.push([a, b]);
+    last[a] = step; last[b] = step;
+    step++;
+  }
+  return pairs;
+}
+
+// Helper: 隊伍對抗對戰表 (1 隊 vs 1 隊)。customTotalGames 有填、不等於全循環、且每隊場數能相同時，只排那麼多局
+export function generateTeamRoundRobinSchedule(teamsList, customTotalGames = 0) {
   const n = teamsList.length;
   if (n < 2) return [];
+
+  const fullGames = (n * (n - 1)) / 2;
+  if (customTotalGames && customTotalGames !== fullGames && (2 * customTotalGames) % n === 0) {
+    const shuffled = [...teamsList];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return teamPartialPairs(shuffled, customTotalGames).map(([a, b], idx) => ({
+      id: idx + 1,
+      roundName: `Game ${idx + 1}`,
+      blue: [a],
+      red: [b],
+      resting: shuffled.filter(t => t !== a && t !== b),
+      blueScore: null,
+      redScore: null,
+      completed: false,
+      voided: false
+    }));
+  }
 
   const matches = [];
   let matchId = 1;

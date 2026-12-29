@@ -532,11 +532,73 @@ def generate_singles_schedule(
     return generate_balanced_singles_schedule(players_list, total_rounds)
 
 
-def generate_team_schedule(teams_list: List[str]) -> List[Dict[str, Any]]:
-    """隊伍對抗全循環對戰表 (1 隊 vs 1 隊)"""
+def _team_partial_pairs(teams: List[str], total_games: int) -> List[tuple]:
+    """隊伍對抗「只打部分局」：每隊出賽場數完全相同（k = 2 × 總局數 ÷ 隊數）。
+    偶數隊：沿用全循環的輪轉，只排前 k 輪（每輪每隊各打 1 場）。
+    奇數隊：每隊與「前後第 d 位」的隊伍對打（d = 1..k/2），再依休息時間排序。
+    k 超過全循環時，對手會從頭再輪一遍。"""
+    n = len(teams)
+    k = (2 * total_games) // n
+    pairs: List[tuple] = []
+    if n % 2 == 0:
+        t_list = list(teams)
+        half = n // 2
+        for _ in range(k):
+            for i in range(half):
+                pairs.append((t_list[i], t_list[n - 1 - i]))
+            t_list.insert(1, t_list.pop())
+        return pairs
+
+    # 奇數隊
+    span = (n - 1) // 2
+    raw = []
+    for j in range(k // 2):
+        d = (j % span) + 1
+        for i in range(n):
+            raw.append((teams[i], teams[(i + d) % n]))
+    last: Dict[str, int] = {}
+    remaining = list(raw)
+    step = 0
+    while remaining:
+        def score(e):
+            a, b = e
+            ra = step - last.get(a, -10**6)
+            rb = step - last.get(b, -10**6)
+            return (min(ra, rb), ra + rb)
+        best = max(remaining, key=score)
+        remaining.remove(best)
+        pairs.append(best)
+        last[best[0]] = step
+        last[best[1]] = step
+        step += 1
+    return pairs
+
+
+def generate_team_schedule(teams_list: List[str], custom_total_games: int = 0) -> List[Dict[str, Any]]:
+    """隊伍對抗對戰表 (1 隊 vs 1 隊)。
+    custom_total_games > 0、且不等於全循環局數、且能讓每隊場數相同時，只排那麼多局；否則排完整全循環。"""
     n = len(teams_list)
     if n < 2:
         return []
+
+    full_games = (n * (n - 1)) // 2
+    if custom_total_games and custom_total_games != full_games and (2 * custom_total_games) % n == 0:
+        shuffled = list(teams_list)
+        random.shuffle(shuffled)  # 沒有實力資料可分時，隨機決定位置最公平
+        out = []
+        for idx, (a, b) in enumerate(_team_partial_pairs(shuffled, custom_total_games), start=1):
+            out.append({
+                "id": idx,
+                "roundName": f"Game {idx}",
+                "blue": [a],
+                "red": [b],
+                "resting": [t for t in shuffled if t not in (a, b)],
+                "blueScore": None,
+                "redScore": None,
+                "completed": False,
+                "voided": False
+            })
+        return out
 
     matches = []
     match_id = 1

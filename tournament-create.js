@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-30";
+import { escapeHTML, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-31";
 
 // 產生不重複的賽事代碼：建立前先確認代碼沒人用過，避免覆蓋既有賽事
 async function generateUniqueTournamentId() {
@@ -35,7 +35,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-30";
+} from "./scheduler.js?v=20261212-31";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -52,7 +52,7 @@ import {
   addMyTournamentId,
   addCreatedTournamentId,
   openClubSpace
-} from "./globals.js?v=20261212-30";
+} from "./globals.js?v=20261212-31";
 
 const AUTO_GEN_HINT = {
   zh: { rotating: "產生「臨打」名額，成績不計入社團總戰績。",
@@ -495,7 +495,7 @@ const isTransientPlayer = (name) => {
 
       // 全循環/公平輪播計算：
       function gcd(a, b) { return b === 0 ? a : gcd(b, a % b); }
-      const playersPerGame = isSingles ? 2 : 4;
+      const playersPerGame = (isSingles || isTeamMode) ? 2 : 4;
       const g = gcd(playersPerGame, n);
       const blockSize = n / g;       // 1 輪全循環總局數
       const gamesPerBlock = playersPerGame / g;   // 每人/隊每輪出場場數
@@ -1338,7 +1338,7 @@ const isTransientPlayer = (name) => {
             if (isSingles) {
               matches = generateSinglesSchedule(uniquePlayers, duration, 15, effectiveMode, customTotalGames);
             } else if (isTeamMode) {
-              matches = generateTeamRoundRobinSchedule(uniquePlayers);
+              matches = generateTeamRoundRobinSchedule(uniquePlayers, customTotalGames);
             } else {
               matches = generateRoundRobinSchedule(uniquePlayers, duration, 15, effectiveMode, customTotalGames);
             }
