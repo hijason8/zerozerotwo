@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-26";
+import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-27";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -26,7 +26,7 @@ import {
   openLineLoginPromptModal,
   addUserClubToFirebase,
   populateCreateClubSelect
-} from "./globals.js?v=20261212-26";
+} from "./globals.js?v=20261212-27";
 
 const isTransientPlayer = (name) => {
   if (typeof window !== "undefined" && typeof window.isTransientPlayer === "function") {
@@ -3577,18 +3577,28 @@ const isTransientPlayer = (name) => {
           <div class="pt-2.5">${bodyHtml}</div>
         </details>`;
 
+      const fmtTime = (ms) => { try { return new Date(ms).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Taipei" }); } catch (e) { return ""; } };
+      const todayList = Array.isArray(data.todayUsers) ? data.todayUsers : [];
+      const todayHtml = todayList.length ? `
+        <div class="mt-2.5">
+          <div class="text-[11px] sub-text mb-1">${isZh ? "今天誰在用（最近開啟時間）" : "Active today (last opened)"}</div>
+          <div class="card-inner border rounded-xl px-2.5 py-1 max-h-64 overflow-y-auto divide-y" style="--tw-divide-opacity:.4">
+            ${todayList.map(u => `<div class="flex items-center justify-between gap-2 py-1 text-xs"><span class="truncate">${escapeHTML(u.name || "")}</span><span class="font-mono sub-text shrink-0">${fmtTime(u.at)}</span></div>`).join("")}
+          </div>
+        </div>` : "";
+
       const loginBody = `
         <div class="grid grid-cols-3 gap-2">
           ${loginCell(isZh ? "今天" : "Today", data.activeToday)}
           ${loginCell(isZh ? "7 天內" : "7 days", data.active7d)}
           ${loginCell(isZh ? "30 天內" : "30 days", data.active30d)}
         </div>
-        <p class="text-[10px] sub-text mt-1.5">${isZh ? "各時間內有登入過的人數（7 天、30 天包含今天）" : "Accounts that logged in within each period"}</p>`;
+        <p class="text-[10px] sub-text mt-1.5">${isZh ? "各時間內有登入過的人數（7 天、30 天包含今天）" : "Accounts that logged in within each period"}</p>${todayHtml}`;
 
       box.innerHTML = `
         <h3 class="text-sm font-bold flex items-center gap-1.5"><i data-lucide="filter" class="w-4 h-4 text-[#06C755]"></i>${isZh ? "會員統計" : "Members"}</h3>
         ${foldRow(`<div class="flex items-baseline justify-between gap-2 text-xs"><span class="font-semibold">${isZh ? "用 LINE 登入過" : "Logged in with LINE"}</span><span class="font-mono font-black text-sm text-[#06C755]">${data.totalUsers}<span class="sub-text font-normal text-[11px]"> ${isZh ? "人" : ""}</span></span></div>`, loginBody)}
-        <p class="text-[10px] sub-text">${isZh ? "依 LINE 帳號、不重複；只顯示人數，不顯示任何名字。" : "Unique LINE accounts. Counts only, no names."}</p>
+        <p class="text-[10px] sub-text">${isZh ? "依 LINE 帳號、不重複；名單只有今天的人、只有管理員看得到。" : "Unique LINE accounts. Names shown for today only, admin-only."}</p>
       `;
       if (window.lucide) lucide.createIcons({ root: box });
     }
