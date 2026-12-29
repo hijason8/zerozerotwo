@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-23";
+import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-24";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -26,7 +26,7 @@ import {
   openLineLoginPromptModal,
   addUserClubToFirebase,
   populateCreateClubSelect
-} from "./globals.js?v=20261212-23";
+} from "./globals.js?v=20261212-24";
 
 const isTransientPlayer = (name) => {
   if (typeof window !== "undefined" && typeof window.isTransientPlayer === "function") {
@@ -3373,37 +3373,51 @@ const isTransientPlayer = (name) => {
       // Sort tournaments by date
       const sortedT = [...allT].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 
-      // Stats
-      const totalTournaments = sortedT.length;
-      const totalClubs = uniqueClubs.filter(c => c !== "__general__").length;
-      const totalGames = allT.reduce((acc, t) => acc + ((t.matches || []).filter(m => m.completed && !m.voided).length), 0);
+      const adminTournamentRow = (tData) => {
+          const total = tData.matches ? tData.matches.length : 0;
+          const done = tData.matches ? tData.matches.filter(m => m.completed).length : 0;
+          // 以「是否按過結束賽事」判斷，分數打完但未結束的仍算進行中（可強制結束）
+          const isFinished = isTournamentFinished(tData);
+          const isRegistering = tData.status === "registering";
+          const dateStr = typeof formatTournamentDate === "function" ? formatTournamentDate(tData.createdAt) : "";
+          const clubBadge = tData.clubName
+            ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">${escapeHTML(tData.clubName)}</span>`
+            : (tData.isPrivate === true ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-stone-500/10 sub-text border">🔒 僅限連結</span>` : '');
+          return `
+              <div class="flex items-center justify-between gap-2 py-2 border-b border-stone-200 dark:border-slate-800/50 last:border-0">
+                <div class="flex items-center gap-2 flex-wrap flex-1 min-w-0">
+                  <span class="text-[10px] font-mono font-bold card-inner px-1.5 py-0.5 rounded border text-emerald-600 dark:text-emerald-400">${escapeHTML(tData.id)}</span>
+                  ${clubBadge}
+                  <button type="button" onclick="enterTournament('${escapeJsAttr(tData.id)}')" class="text-xs font-semibold truncate hover:text-emerald-500 hover:underline text-left cursor-pointer">${escapeHTML(tData.name)}</button>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded font-medium ${isFinished ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-orange-500/10 text-orange-600 dark:text-orange-400'} border">${isFinished ? '已結束' : (isRegistering ? '報名中' : '進行中')} ${done}/${total}</span>
+                  ${dateStr ? `<span class="text-[10px] sub-text">${dateStr}</span>` : ''}
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <button onclick="enterTournament('${escapeJsAttr(tData.id)}')" class="px-2 py-1 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 font-bold rounded-lg text-[11px] transition" title="${STATE.lang === 'zh-TW' ? '進入賽事查看與修改' : 'Open event'}">
+                    ${STATE.lang === 'zh-TW' ? (isFinished ? '查看' : '進入') : 'Open'}
+                  </button>
+                  <button onclick="adminRenameTournament('${escapeJsAttr(tData.id)}', '${escapeJsAttr(tData.name || '')}')" class="p-1.5 rounded-lg card-inner hover:bg-emerald-500/20 sub-text hover:text-emerald-500 border transition" title="${STATE.lang === 'zh-TW' ? '修改賽事名稱' : 'Rename Event'}">
+                    <i data-lucide="edit-3" class="w-3 h-3"></i>
+                  </button>
+                  <button onclick="adminOpenFixTournament('${escapeJsAttr(tData.id)}')" class="p-1.5 rounded-lg card-inner hover:bg-emerald-500/20 sub-text hover:text-emerald-500 border transition" title="${STATE.lang === 'zh-TW' ? '移到社團／選手改名' : 'Move club / rename players'}">
+                    <i data-lucide="wrench" class="w-3 h-3"></i>
+                  </button>
+                  ${!isFinished ? `<button onclick="adminForceComplete('${escapeJsAttr(tData.id)}')" class="px-2 py-1 border border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 font-bold rounded-lg text-[11px] transition">${t("adminForceComplete")}</button>` : ''}
+                  <button onclick="deleteTournament('${escapeJsAttr(tData.id)}')" class="p-1.5 rounded-lg card-inner hover:bg-rose-500/20 sub-text hover:text-rose-500 border transition">
+                    <i data-lucide="trash-2" class="w-3 h-3"></i>
+                  </button>
+                </div>
+              </div>`;
+      };
 
       container.innerHTML = `
-        <!-- Dashboard Overview Badges -->
-        <div class="grid grid-cols-3 gap-2.5 sm:gap-4">
-          <div class="glass-card rounded-2xl p-3 sm:p-4 border text-center space-y-1">
-            <span class="text-[11px] sub-text font-semibold flex items-center justify-center gap-1">
-              <i data-lucide="trophy" class="w-3.5 h-3.5 text-emerald-500"></i> ${t("adminStatsTournaments")}
-            </span>
-            <div class="text-lg sm:text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400">${totalTournaments}</div>
-          </div>
-          <div class="glass-card rounded-2xl p-3 sm:p-4 border text-center space-y-1">
-            <span class="text-[11px] sub-text font-semibold flex items-center justify-center gap-1">
-              <i data-lucide="shield" class="w-3.5 h-3.5 text-amber-500"></i> ${t("adminStatsClubs")}
-            </span>
-            <div class="text-lg sm:text-2xl font-black font-mono text-amber-600 dark:text-amber-400">${totalClubs}</div>
-          </div>
-          <div class="glass-card rounded-2xl p-3 sm:p-4 border text-center space-y-1">
-            <span class="text-[11px] sub-text font-semibold flex items-center justify-center gap-1">
-              <i data-lucide="swords" class="w-3.5 h-3.5 text-orange-500"></i> ${t("adminStatsGames")}
-            </span>
-            <div class="text-lg sm:text-2xl font-black font-mono text-orange-600 dark:text-orange-400">${totalGames}</div>
-          </div>
-        </div>
-
         <!-- Club Management Section (Rename / Password / Members) -->
-        <div class="glass-card rounded-2xl p-4 sm:p-5 border space-y-3">
-          <h3 class="text-sm font-bold font-display flex items-center gap-1.5">${t("adminClubSection")}</h3>
+        <details class="admin-fold glass-card rounded-2xl p-4 sm:p-5 border">
+          <summary class="flex items-center justify-between gap-2 cursor-pointer select-none">
+            <h3 class="text-sm font-bold font-display flex items-center gap-1.5">${t("adminClubSection")} <span class="text-[11px] font-mono sub-text">(${uniqueClubs.filter(c => c !== "__general__").length})</span></h3>
+            <i data-lucide="chevron-down" class="admin-fold-chev w-4 h-4 sub-text"></i>
+          </summary>
+          <div class="space-y-3 pt-3">
           ${uniqueClubs.length === 0
           ? `<p class="text-xs sub-text">${STATE.lang === "zh-TW" ? "尚無社團" : "No clubs found"}</p>`
           : uniqueClubs.map(club => {
@@ -3499,48 +3513,22 @@ const isTransientPlayer = (name) => {
               </div>`;
           }).join("")
         }
-        </div>
+          </div>
+        </details>
 
         <!-- Tournament Management -->
         <div class="glass-card rounded-2xl p-4 sm:p-5 border space-y-3">
           <h3 class="text-sm font-bold font-display flex items-center gap-1.5">${t("adminTournamentSection")}</h3>
           <div class="space-y-2 max-h-[400px] overflow-y-auto">
-            ${sortedT.map(tData => {
-          const total = tData.matches ? tData.matches.length : 0;
-          const done = tData.matches ? tData.matches.filter(m => m.completed).length : 0;
-          // 以「是否按過結束賽事」判斷，分數打完但未結束的仍算進行中（可強制結束）
-          const isFinished = isTournamentFinished(tData);
-          const isRegistering = tData.status === "registering";
-          const dateStr = typeof formatTournamentDate === "function" ? formatTournamentDate(tData.createdAt) : "";
-          const clubBadge = tData.clubName
-            ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">${escapeHTML(tData.clubName)}</span>`
-            : (tData.isPrivate === true ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-stone-500/10 sub-text border">🔒 僅限連結</span>` : '');
-          return `
-              <div class="flex items-center justify-between gap-2 py-2 border-b border-stone-200 dark:border-slate-800/50 last:border-0">
-                <div class="flex items-center gap-2 flex-wrap flex-1 min-w-0">
-                  <span class="text-[10px] font-mono font-bold card-inner px-1.5 py-0.5 rounded border text-emerald-600 dark:text-emerald-400">${escapeHTML(tData.id)}</span>
-                  ${clubBadge}
-                  <button type="button" onclick="enterTournament('${escapeJsAttr(tData.id)}')" class="text-xs font-semibold truncate hover:text-emerald-500 hover:underline text-left cursor-pointer">${escapeHTML(tData.name)}</button>
-                  <span class="text-[10px] px-1.5 py-0.5 rounded font-medium ${isFinished ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-orange-500/10 text-orange-600 dark:text-orange-400'} border">${isFinished ? '已結束' : (isRegistering ? '報名中' : '進行中')} ${done}/${total}</span>
-                  ${dateStr ? `<span class="text-[10px] sub-text">${dateStr}</span>` : ''}
-                </div>
-                <div class="flex items-center gap-1.5 shrink-0">
-                  <button onclick="enterTournament('${escapeJsAttr(tData.id)}')" class="px-2 py-1 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 font-bold rounded-lg text-[11px] transition" title="${STATE.lang === 'zh-TW' ? '進入賽事查看與修改' : 'Open event'}">
-                    ${STATE.lang === 'zh-TW' ? (isFinished ? '查看' : '進入') : 'Open'}
-                  </button>
-                  <button onclick="adminRenameTournament('${escapeJsAttr(tData.id)}', '${escapeJsAttr(tData.name || '')}')" class="p-1.5 rounded-lg card-inner hover:bg-emerald-500/20 sub-text hover:text-emerald-500 border transition" title="${STATE.lang === 'zh-TW' ? '修改賽事名稱' : 'Rename Event'}">
-                    <i data-lucide="edit-3" class="w-3 h-3"></i>
-                  </button>
-                  <button onclick="adminOpenFixTournament('${escapeJsAttr(tData.id)}')" class="p-1.5 rounded-lg card-inner hover:bg-emerald-500/20 sub-text hover:text-emerald-500 border transition" title="${STATE.lang === 'zh-TW' ? '移到社團／選手改名' : 'Move club / rename players'}">
-                    <i data-lucide="wrench" class="w-3 h-3"></i>
-                  </button>
-                  ${!isFinished ? `<button onclick="adminForceComplete('${escapeJsAttr(tData.id)}')" class="px-2 py-1 border border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 font-bold rounded-lg text-[11px] transition">${t("adminForceComplete")}</button>` : ''}
-                  <button onclick="deleteTournament('${escapeJsAttr(tData.id)}')" class="p-1.5 rounded-lg card-inner hover:bg-rose-500/20 sub-text hover:text-rose-500 border transition">
-                    <i data-lucide="trash-2" class="w-3 h-3"></i>
-                  </button>
-                </div>
-              </div>`;
-        }).join("")}
+            ${sortedT.slice(0, 10).map(adminTournamentRow).join("")}
+            ${sortedT.length > 10 ? `
+            <details class="admin-fold pt-2">
+              <summary class="flex items-center justify-between gap-2 cursor-pointer select-none text-xs font-semibold sub-text py-1">
+                <span>${STATE.lang === "zh-TW" ? `其他賽事（${sortedT.length - 10} 場）` : `Older events (${sortedT.length - 10})`}</span>
+                <i data-lucide="chevron-down" class="admin-fold-chev w-4 h-4"></i>
+              </summary>
+              ${sortedT.slice(10).map(adminTournamentRow).join("")}
+            </details>` : ""}
           </div>
         </div>
       `;
@@ -3558,8 +3546,7 @@ const isTransientPlayer = (name) => {
       box.id = "admin-user-funnel";
       box.className = "glass-card rounded-2xl p-3.5 sm:p-4 border space-y-3";
       box.innerHTML = `<div class="text-xs sub-text">${isZh ? "會員統計載入中…" : "Loading member stats…"}</div>`;
-      const first = container.firstElementChild;
-      if (first) first.insertAdjacentElement("afterend", box); else container.prepend(box);
+      container.prepend(box);
 
       let data = null;
       try {
@@ -3590,22 +3577,20 @@ const isTransientPlayer = (name) => {
       const rows = (data.perClub || []).map(c => `
         <tr class="border-t border-stone-200/60 dark:border-slate-800">
           <td class="py-1.5 pr-2 truncate max-w-[160px]">${escapeHTML(c.club)}</td>
-          <td class="py-1.5 px-2 text-center font-mono">${c.joined}</td>
-          <td class="py-1.5 pl-2 text-center font-mono">${c.bound}</td>
+          <td class="py-1.5 pl-2 text-center font-mono">${c.joined}</td>
         </tr>`).join("");
 
       box.innerHTML = `
         <div class="flex items-center justify-between gap-2">
-          <h3 class="text-sm font-bold flex items-center gap-1.5"><i data-lucide="filter" class="w-4 h-4 text-[#06C755]"></i>${isZh ? "會員漏斗（依 LINE 帳號，不重複）" : "Member Funnel (unique LINE accounts)"}</h3>
+          <h3 class="text-sm font-bold flex items-center gap-1.5"><i data-lucide="filter" class="w-4 h-4 text-[#06C755]"></i>${isZh ? "會員統計（依 LINE 帳號，不重複）" : "Members (unique LINE accounts)"}</h3>
           <span class="text-[10px] sub-text">${isZh ? `今天 ${data.activeToday}・7 天 ${data.active7d}・30 天 ${data.active30d} 人登入` : `Today ${data.activeToday} · 7d ${data.active7d} · 30d ${data.active30d}`}</span>
         </div>
         ${step(isZh ? "① 用 LINE 登入過" : "① Logged in with LINE", data.totalUsers, null, "text-[#06C755]")}
         ${step(isZh ? "② 加入至少一個社團" : "② Joined a club", data.joinedAnyClub, data.totalUsers, "text-amber-500")}
-        ${step(isZh ? "③ 綁定社團身分" : "③ Bound identity", data.boundAnyClub, data.totalUsers, "text-emerald-600")}
         ${rows ? `
           <div class="overflow-x-auto">
             <table class="w-full text-xs">
-              <thead><tr class="sub-text text-[11px]"><th class="text-left py-1 pr-2">${isZh ? "社團" : "Club"}</th><th class="py-1 px-2">${isZh ? "加入" : "Joined"}</th><th class="py-1 pl-2">${isZh ? "綁定" : "Bound"}</th></tr></thead>
+              <thead><tr class="sub-text text-[11px]"><th class="text-left py-1 pr-2">${isZh ? "社團" : "Club"}</th><th class="py-1 pl-2">${isZh ? "加入" : "Joined"}</th></tr></thead>
               <tbody>${rows}</tbody>
             </table>
           </div>` : ""}
