@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-28";
+import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-29";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -26,7 +26,7 @@ import {
   openLineLoginPromptModal,
   addUserClubToFirebase,
   populateCreateClubSelect
-} from "./globals.js?v=20261212-28";
+} from "./globals.js?v=20261212-29";
 
 const isTransientPlayer = (name) => {
   if (typeof window !== "undefined" && typeof window.isTransientPlayer === "function") {
@@ -3596,6 +3596,7 @@ const isTransientPlayer = (name) => {
             </button>`).join("")}
         </div>
         <div id="admin-login-list" class="mt-2"></div>
+        <button type="button" id="admin-export-btn" class="mt-2 w-full text-xs font-semibold border rounded-xl py-2 card-inner">${isZh ? "查看／下載完整名單（含帳號、大頭貼）" : "Full member list (with IDs & avatars)"}</button>
         <p class="text-[10px] sub-text mt-1.5">${isZh ? "點上面的數字看名單（顯示名稱＋最近開啟時間）" : "Tap a number to see who (name + last opened)"}</p>`;
 
       box.innerHTML = `
@@ -3604,6 +3605,29 @@ const isTransientPlayer = (name) => {
         <p class="text-[10px] sub-text">${isZh ? "依 LINE 帳號、不重複；名單只有管理員看得到。" : "Unique LINE accounts. Names are admin-only."}</p>
       `;
       if (window.lucide) lucide.createIcons({ root: box });
+
+      const exportBtn = box.querySelector("#admin-export-btn");
+      exportBtn.addEventListener("click", async () => {
+        const oldText = exportBtn.textContent;
+        exportBtn.disabled = true;
+        exportBtn.textContent = isZh ? "整理中…" : "Preparing…";
+        try {
+          const res = await fetch(`${FUNCTIONS_BASE_URL}/adminUserStats`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ pin: _adminPinCred, full: true })
+          });
+          const d = await res.json().catch(() => null);
+          if (!res.ok || !d || !d.ok) throw new Error((d && d.error) || `HTTP ${res.status}`);
+          if (!Array.isArray(d.allUsers)) throw new Error(isZh ? "後端還沒更新（請先部署）" : "Backend not updated");
+          openMemberExport(d.allUsers);
+        } catch (e) {
+          showToast((isZh ? "名單載入失敗：" : "Failed: ") + (e.message || ""), "error");
+        } finally {
+          exportBtn.disabled = false;
+          exportBtn.textContent = oldText;
+        }
+      });
 
       let openKey = null;
       const listEl = box.querySelector("#admin-login-list");
@@ -3617,6 +3641,38 @@ const isTransientPlayer = (name) => {
           : `<div class="text-xs sub-text">${isZh ? "沒有人" : "No one"}</div>`;
       };
       tabBtns.forEach(btn => btn.addEventListener("click", () => { openKey = openKey === btn.dataset.p ? null : btn.dataset.p; paint(); }));
+    }
+
+    // 完整會員名單：開新分頁顯示表格（含大頭貼），並附 CSV 下載連結。資料只存在這個分頁的記憶體，不寫入任何地方。
+    function openMemberExport(users) {
+      const fmt = (ms) => {
+        if (!ms) return "";
+        try {
+          return new Date(ms).toLocaleString("sv-SE", { timeZone: "Asia/Taipei" }).slice(0, 16);
+        } catch (e) { return ""; }
+      };
+      const safeImg = (u) => /^https:\/\//.test(u || "") ? u : "";
+      const csvCell = (v) => { let t = String(v == null ? "" : v); if (/^[=+\-@]/.test(t)) t = "'" + t; return `"${t.replace(/"/g, '""')}"`; };
+      const csv = "\uFEFF" + [["名稱", "最後登入(台灣時間)", "LINE 帳號", "大頭貼網址"]]
+        .concat(users.map(u => [u.name, fmt(u.at), u.uid, u.pic]))
+        .map(r => r.map(csvCell).join(",")).join("\r\n");
+      const csvUrl = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      const rows = users.map((u, i) => `<tr>
+        <td>${i + 1}</td>
+        <td>${safeImg(u.pic) ? `<img src="${escapeHTML(safeImg(u.pic))}" referrerpolicy="no-referrer" width="40" height="40" style="border-radius:50%;object-fit:cover" onerror="this.style.visibility='hidden'">` : ""}</td>
+        <td>${escapeHTML(u.name)}</td>
+        <td class="m">${fmt(u.at)}</td>
+        <td class="m">${escapeHTML(u.uid)}</td>
+      </tr>`).join("");
+      const html = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>會員名單</title>
+<style>body{font-family:-apple-system,"Noto Sans TC",sans-serif;margin:12px;color:#222}h1{font-size:16px}table{border-collapse:collapse;width:100%;font-size:13px}th,td{border-bottom:1px solid #ddd;padding:6px 8px;text-align:left}th{position:sticky;top:0;background:#f5f5f5}.m{font-family:ui-monospace,Menlo,monospace;font-size:11px;word-break:break-all}a.b{display:inline-block;margin:6px 0 10px;padding:8px 12px;background:#06C755;color:#fff;border-radius:8px;text-decoration:none;font-size:13px}p{font-size:12px;color:#777;margin:4px 0}</style></head><body>
+<h1>會員名單（${users.length} 人，最近登入在前）</h1>
+<a class="b" href="${csvUrl}" download="zz-members.csv">下載 CSV（可用 Excel／試算表開啟）</a>
+<p>內含 LINE 帳號與大頭貼，屬個人資料，請勿外流；用完請刪除下載的檔案。</p>
+<table><thead><tr><th>#</th><th>頭像</th><th>名稱</th><th>最後登入</th><th>LINE 帳號</th></tr></thead><tbody>${rows}</tbody></table></body></html>`;
+      const url = URL.createObjectURL(new Blob([html], { type: "text/html;charset=utf-8" }));
+      const w = window.open(url, "_blank");
+      if (!w) window.location.href = url;
     }
 
     // 改名後同步這支手機上的快取（雲端已由後端搬移）：賽事、成員、說明、我的社團、已驗證的密碼
