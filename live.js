@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-36";
+} from "./utils.js?v=20261212-37";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-36";
+} from "./scheduler.js?v=20261212-37";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-36";
+} from "./globals.js?v=20261212-37";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -964,23 +964,6 @@ function courtMergeLabels(nameA, nameB) {
   return (la && lb) ? [la, lb] : [a, b];
 }
 
-function courtMergeCandidates() {
-  const cur = STATE.tournamentData || {};
-  let local = {};
-  try { local = JSON.parse(localStorage.getItem("pb_tournaments") || "{}"); } catch (e) { }
-  const map = new Map();
-  [...Object.values(local), ...(Array.isArray(STATE.allTournamentsCache) ? STATE.allTournamentsCache : [])]
-    .forEach(t => { if (t && t.id) map.set(t.id, t); });
-  const ts = t => { const d = new Date(t.startedAt || t.createdAt || 0).getTime(); return isNaN(d) ? 0 : d; };
-  return [...map.values()]
-    .filter(t => t.id !== cur.id && t.status !== "registering" && t.status !== "voided" && t.name)
-    .sort((x, y) =>
-      ((y.status === "active") - (x.status === "active")) ||
-      (((y.clubName || "") === (cur.clubName || "")) - ((x.clubName || "") === (cur.clubName || ""))) ||
-      (ts(y) - ts(x)))
-    .slice(0, 12);
-}
-
 function openCourtMerge() {
   const cur = STATE.tournamentData;
   const isZh = (STATE.lang === "zh-TW");
@@ -988,7 +971,7 @@ function openCourtMerge() {
     showToast(isZh ? "這場賽事還沒有賽程" : "No schedule yet", "warning");
     return;
   }
-  _courtMerge = { other: null, pickList: courtMergeCandidates() };
+  _courtMerge = { other: null };
   renderCourtMergeModal();
 }
 window.openCourtMerge = openCourtMerge;
@@ -1000,20 +983,31 @@ function closeCourtMerge() {
 }
 window.closeCourtMerge = closeCourtMerge;
 
-async function pickCourtMergeOther(id) {
+// 賽事號碼可以輸入 T-574368、t574368 或只有數字 574368
+function normalizeTournamentId(raw) {
+  const t = String(raw || "").trim();
+  const m = t.match(/T-?(\d{3,})/i) || t.match(/^(\d{3,})$/);
+  return m ? "T-" + m[1] : "";
+}
+
+async function pickCourtMergeOther(raw) {
   const isZh = (STATE.lang === "zh-TW");
-  const cached = _courtMerge && _courtMerge.pickList.find(t => t.id === id);
-  let other = cached || null;
+  const id = normalizeTournamentId(raw);
+  const cur = STATE.tournamentData || {};
+  if (!id) { showToast(isZh ? "請輸入賽事號碼，例如 T-574368" : "Enter a tournament number, e.g. T-574368", "warning"); return; }
+  if (id === cur.id) { showToast(isZh ? "這就是目前這場，請輸入另一組的號碼" : "That is the current tournament", "warning"); return; }
+  let other = null;
   if (STATE.db) {
-    try {
-      const v = (await get(ref(STATE.db, `tournaments/${id}`))).val();
-      if (v) other = v;
-    } catch (e) { }
+    try { other = (await get(ref(STATE.db, `tournaments/${id}`))).val(); } catch (e) { }
   }
-  if (!other || courtMatchList(other).length === 0) {
-    showToast(isZh ? "這場賽事沒有可用的賽程" : "That tournament has no schedule", "warning");
-    return;
+  if (!other) {
+    let local = {};
+    try { local = JSON.parse(localStorage.getItem("pb_tournaments") || "{}"); } catch (e) { }
+    other = local[id] || (Array.isArray(STATE.allTournamentsCache) ? STATE.allTournamentsCache.find(t => t && t.id === id) : null) || null;
   }
+  if (!other) { showToast(isZh ? `找不到賽事 ${id}` : `Not found: ${id}`, "warning"); return; }
+  if (courtMatchList(other).length === 0) { showToast(isZh ? "這場賽事還沒有賽程" : "That tournament has no schedule", "warning"); return; }
+  try { localStorage.setItem(`pb_court_pair_${cur.id}`, id); } catch (e) { }
   if (_courtMerge) { _courtMerge.other = { ...other, id }; renderCourtMergeModal(); }
 }
 window.pickCourtMergeOther = pickCourtMergeOther;
@@ -1045,17 +1039,18 @@ function renderCourtMergeModal() {
     </div>`;
   const shell = (inner) => `<div class="glass-card rounded-2xl border w-full p-4" style="max-width:560px;max-height:88vh;overflow-y:auto">${inner}</div>`;
 
-  // 步驟 1：選另一場賽事
+  // 步驟 1：輸入另一組的賽事號碼
   if (!_courtMerge.other) {
-    const list = _courtMerge.pickList;
-    el.innerHTML = shell(head(isZh ? "場地表：選另一場賽事" : "Court sheet: pick the other tournament") + `
-      <p class="text-[11px] sub-text" style="margin-bottom:8px">${isZh ? `目前這場：${escapeHTML(cur.name || "")}。選同時進行的另一組，兩組的局會交錯排成一張順序表。` : "Pick the other group running at the same time."}</p>
-      ${list.length ? `<div style="display:grid;gap:6px">${list.map(t => `
-        <button type="button" onclick="pickCourtMergeOther('${escapeJsAttr(t.id)}')" class="w-full text-left card-inner border rounded-xl px-3 py-2 active:scale-95 transition">
-          <div class="text-xs font-bold truncate">${escapeHTML(t.name || "")}</div>
-          <div class="text-[10px] sub-text">${(t.players || []).length ? `${(t.players || []).length} ${(t.isTeamMode || t.partnerType === "fixed") ? (isZh ? "隊" : "teams") : (isZh ? "人" : "players")}` : ""}${t.matches ? ` · ${courtMatchList(t).length} ${isZh ? "局" : "games"}` : ""}${t.status === "active" ? (isZh ? " · 進行中" : " · live") : ""}</div>
-        </button>`).join("")}</div>` : `<div class="text-xs sub-text">${isZh ? "找不到其他賽事" : "No other tournaments"}</div>`}`);
-    if (window.lucide) lucide.createIcons({ root: el });
+    let last = "";
+    try { last = localStorage.getItem(`pb_court_pair_${cur.id}`) || ""; } catch (e) { }
+    el.innerHTML = shell(head(isZh ? "場地表" : "Court sheet") + `
+      <p class="text-[11px] sub-text" style="margin-bottom:8px">${isZh ? `目前這場：${escapeHTML(cur.name || "")}（${escapeHTML(cur.id || "")}）。輸入同時進行的另一組的賽事號碼（賽事卡片上 T- 開頭的那串，例如 T-574368）。` : "Enter the other group's tournament number (e.g. T-574368)."}</p>
+      <div style="display:flex;gap:8px">
+        <input id="court-merge-input" type="text" value="${escapeHTML(last)}" placeholder="T-123456" autocomplete="off" autocapitalize="characters"
+          class="card-inner border rounded-xl text-sm font-mono" style="flex:1;min-width:0;padding:8px 10px"
+          onkeydown="if(event.key==='Enter'){pickCourtMergeOther(this.value)}">
+        <button type="button" onclick="pickCourtMergeOther(document.getElementById('court-merge-input').value)" class="rounded-xl text-sm font-bold" style="padding:8px 16px;background:#059669;color:#fff">${isZh ? "確定" : "OK"}</button>
+      </div>`);
     return;
   }
 
