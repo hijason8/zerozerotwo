@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-32";
+import { escapeHTML, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-33";
 
 // 產生不重複的賽事代碼：建立前先確認代碼沒人用過，避免覆蓋既有賽事
 async function generateUniqueTournamentId() {
@@ -35,7 +35,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-32";
+} from "./scheduler.js?v=20261212-33";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -52,7 +52,7 @@ import {
   addMyTournamentId,
   addCreatedTournamentId,
   openClubSpace
-} from "./globals.js?v=20261212-32";
+} from "./globals.js?v=20261212-33";
 
 const AUTO_GEN_HINT = {
   zh: { rotating: "產生「臨打」名額，成績不計入社團總戰績。",
@@ -522,12 +522,12 @@ const isTransientPlayer = (name) => {
                   ✅ ${isZh ? `完整 1 輪全循環：共 ${fullGames} 局` : `Full 1 Cycle: Total ${fullGames} Games`}
                 </span>
                 <span class="text-[11px] font-mono font-bold text-emerald-600 dark:text-emerald-400">
-                  ${isZh ? `每單位各打 ${gamesPerUnit} 場` : `${gamesPerUnit} Games / Unit`}
+                  ${isZh ? `每${unitLabel}各打 ${gamesPerUnit} 場` : `${gamesPerUnit} games each`}
                 </span>
               </div>
               <div class="text-[10.5px] sub-text flex items-center justify-between">
                 <span>${isZh ? `各休 ${restEach} 場` : `Rest ${restEach} Games Each`}</span>
-                <span>${isZh ? (isSingles ? '所有選手皆對決到一輪' : '所有單位皆搭檔/對決到一輪') : 'Every pair & matchup played'}</span>
+                <span>${isZh ? (isTeamMode ? '每一隊都和其他隊打一次' : (isSingles ? '每個人都和其他人打一次' : '每個人都和其他人搭檔、對打過')) : (isTeamMode ? 'Every team plays every other team once' : (isSingles ? 'Everyone plays everyone once' : 'Everyone partners and faces everyone'))}</span>
               </div>
             </div>
           `;
