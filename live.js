@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-44";
+} from "./utils.js?v=20261212-45";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-44";
+} from "./scheduler.js?v=20261212-45";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-44";
+} from "./globals.js?v=20261212-45";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -946,7 +946,7 @@ window.openDuprExport = openDuprExport;
 
 // ============================================================
 // 場地表：把兩場賽事（例如 A 組、B 組）的局交錯排成一條順序（A1、B1、A2、B2…），
-// 不標場號（未進行的局不知道會在哪個場，現場哪個場空了就叫黃框裡下一局）。兩場互相記下對方號碼（pairedWith）；可複製整張表貼到 Excel／Word 列印。
+// 不標場號（未進行的局不知道會在哪個場，現場常人工調動，也不標黃框）。兩場互相記下對方號碼（pairedWith）；可複製整張表貼到 Excel／Word 列印。
 // ============================================================
 let _courtMerge = null; // { other: 另一場賽事資料 }
 
@@ -1127,27 +1127,14 @@ function renderCourtMergeModal() {
   _courtMerge.rows = rows;
   _courtMerge.labels = [labA, labB];
   const done = rows.filter(r => r.m.completed).length;
-  let courts = 3;
-  try { courts = Math.min(8, Math.max(1, parseInt(localStorage.getItem("pb_court_count")) || 3)); } catch (e) { }
-  // 接下來的 N 局（N＝場地數）：依順序挑還沒打完的，同一隊不重複出現（避免一隊同時被叫上兩個場）
-  const nextSet = new Set();
-  const usedTeams = new Set();
-  rows.forEach((r, i) => {
-    if (nextSet.size >= courts || r.m.completed) return;
-    const ts = [...(r.m.blue || []), ...(r.m.red || [])].map(x => r.t + ":" + x);
-    if (ts.some(x => usedTeams.has(x))) return;
-    ts.forEach(x => usedTeams.add(x));
-    nextSet.add(i);
-  });
   const side = (arr) => (arr || []).map(x => escapeHTML(x)).join(" & ");
   const colors = ["#059669", "#0284c7"];
   const body = rows.map((r, i) => {
     const m = r.m;
     const isDone = !!m.completed;
-    const isNext = nextSet.has(i);
-    const rowStyle = (isDone ? "opacity:.5;" : "") + (isNext ? "border-color:#f59e0b;background:rgba(245,158,11,.12);" : "");
+    const rowStyle = isDone ? "opacity:.5;" : "";
     const nameStyle = isDone ? "color:#9ca3af;text-decoration:line-through double #9ca3af;" : "";
-    return `<div class="flex items-center gap-2 px-2 py-1.5 rounded-lg ${isNext ? "border" : ""}" style="${rowStyle}">
+    return `<div class="flex items-center gap-2 px-2 py-1.5 rounded-lg" style="${rowStyle}">
       <span class="font-mono text-[11px] sub-text text-right shrink-0" style="width:24px">${i + 1}</span>
       <span class="text-[10px] font-bold rounded shrink-0 text-center" style="color:#fff;background:${colors[r.t]};min-width:46px;padding:2px 4px">${escapeHTML(r.t === 0 ? labA : labB)}</span>
       <span class="text-xs min-w-0 flex-1 truncate" style="${nameStyle}">${side(m.blue)} <span class="sub-text">vs</span> ${side(m.red)}</span>
@@ -1160,18 +1147,11 @@ function renderCourtMergeModal() {
       <button type="button" onclick="refreshCourtMerge()" class="card-inner border rounded-lg px-2 py-1 text-xs font-bold">${isZh ? "更新" : "Refresh"}</button>
       <button type="button" id="court-unbind-btn" onclick="unbindCourtMerge()" class="card-inner border rounded-lg px-2 py-1 text-xs font-bold" style="color:#e11d48">${isZh ? "斷開" : "Unpair"}</button>`) + `
     <div class="text-[11px] sub-text" style="margin-bottom:6px">${escapeHTML(labA)} + ${escapeHTML(labB)} ・ ${isZh ? `已完賽 ${done} / 共 ${rows.length} 局` : `${done} / ${rows.length} done`}</div>
-    <div class="flex items-center gap-2" style="margin-bottom:8px;flex-wrap:wrap">
-      <span class="text-xs font-bold">${isZh ? "場地數" : "Courts"}</span>
-      <button type="button" onclick="setCourtCount(-1)" class="card-inner border rounded-lg text-sm font-black" style="width:28px;height:28px">−</button>
-      <span class="font-mono font-black text-sm" style="min-width:16px;text-align:center">${courts}</span>
-      <button type="button" onclick="setCourtCount(1)" class="card-inner border rounded-lg text-sm font-black" style="width:28px;height:28px">+</button>
-      <span class="text-[11px] sub-text">${isZh ? `黃框＝接下來的 ${courts} 局` : `Yellow = next ${courts}`}</span>
-    </div>
     <div class="flex items-center gap-2 px-2" style="margin-bottom:2px">
       ${hd(isZh ? "順序" : "#", "width:24px")}${hd(isZh ? "組別" : "Group", "min-width:46px")}<span class="text-[10px] sub-text flex-1">${isZh ? "對戰（藍 vs 紅）" : "Match (blue vs red)"}</span>
     </div>
     <div style="display:grid;gap:2px">${body}</div>
-    <p class="text-[10px] sub-text" style="margin-top:12px">${isZh ? "哪個場空了，就叫黃框裡最前面、還沒上場的那一局。" : "When a court frees up, call the first highlighted game not yet on court."}</p>`);
+    <p class="text-[10px] sub-text" style="margin-top:12px">${isZh ? "已打完的局會劃掉；哪個場空了，就叫表上最前面還沒打的比賽（注意同一隊不要同時在兩個場）。" : "Finished games are struck through; call the first game not yet played."}</p>`);
   if (el.firstElementChild) el.firstElementChild.scrollTop = prevScroll;
 }
 
@@ -1201,14 +1181,6 @@ async function copyCourtMerge() {
 }
 window.copyCourtMerge = copyCourtMerge;
 
-function setCourtCount(delta) {
-  let c = 3;
-  try { c = parseInt(localStorage.getItem("pb_court_count")) || 3; } catch (e) { }
-  c = Math.min(8, Math.max(1, c + delta));
-  try { localStorage.setItem("pb_court_count", String(c)); } catch (e) { }
-  renderCourtMergeModal();
-}
-window.setCourtCount = setCourtCount;
 
 // 畫出 DUPR 視窗（切換中英文時也呼叫，保留已填的設定與號碼）
 function renderDuprModal() {
