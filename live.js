@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-38";
+} from "./utils.js?v=20261212-39";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-38";
+} from "./scheduler.js?v=20261212-39";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-38";
+} from "./globals.js?v=20261212-39";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -1085,7 +1085,6 @@ function renderCourtMergeModal() {
     const score = isDone ? `<span class="font-mono sub-text text-xs shrink-0">${Number(m.blueScore) || 0}:${Number(m.redScore) || 0}</span>` : "";
     return `<div class="flex items-center gap-2 px-2 py-1.5 rounded-lg ${isNext ? "border" : ""}" style="${isDone ? "opacity:.45;" : ""}${isNext ? "border-color:#f59e0b;background:rgba(245,158,11,.12);" : ""}">
       <span class="font-mono text-[11px] sub-text text-right shrink-0" style="width:24px">${i + 1}</span>
-      <span class="rounded-md text-[11px] font-black flex items-center justify-center shrink-0 card-inner border" style="width:22px;height:22px">${(i % courts) + 1}</span>
       <span class="text-[10px] font-bold rounded shrink-0 text-center" style="color:#fff;background:${colors[r.t]};min-width:46px;padding:2px 4px">${escapeHTML(r.t === 0 ? labA : labB)}</span>
       <span class="text-xs min-w-0 flex-1 truncate ${isDone ? "line-through" : ""}">${side(m.blue)} <span class="sub-text">vs</span> ${side(m.red)}</span>
       ${score}
@@ -1103,10 +1102,10 @@ function renderCourtMergeModal() {
       <span class="text-[11px] sub-text">${isZh ? `黃框＝接下來的 ${courts} 局` : `Yellow = next ${courts}`}</span>
     </div>
     <div class="flex items-center gap-2 px-2" style="margin-bottom:2px">
-      ${hd(isZh ? "順序" : "#", "width:24px")}${hd(isZh ? "場地" : "Court", "width:22px")}${hd(isZh ? "組別" : "Group", "min-width:46px")}<span class="text-[10px] sub-text flex-1">${isZh ? "對戰（藍 vs 紅）／比分" : "Match (blue vs red) / score"}</span>
+      ${hd(isZh ? "順序" : "#", "width:24px")}${hd(isZh ? "組別" : "Group", "min-width:46px")}<span class="text-[10px] sub-text flex-1">${isZh ? "對戰（藍 vs 紅）／比分" : "Match (blue vs red) / score"}</span>
     </div>
     <div style="display:grid;gap:2px">${body}</div>
-    <p class="text-[10px] sub-text" style="margin-top:12px">${isZh ? "場地號只是參考；實際哪個場空了，就叫黃框裡還沒上場的下一局。" : "Court numbers are a guide; call the next game on whichever court is free."}</p>`);
+    <p class="text-[10px] sub-text" style="margin-top:12px">${isZh ? "哪個場空了，就叫黃框裡最前面、還沒上場的那一局。" : "When a court frees up, call the first highlighted game not yet on court."}</p>`);
 }
 
 function setCourtCount(delta) {
