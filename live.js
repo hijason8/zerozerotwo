@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-39";
+} from "./utils.js?v=20261212-40";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-39";
+} from "./scheduler.js?v=20261212-40";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-39";
+} from "./globals.js?v=20261212-40";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -946,7 +946,7 @@ window.openDuprExport = openDuprExport;
 
 // ============================================================
 // 場地表：把兩場賽事（例如 A 組、B 組）的局交錯排成一條順序（A1、B1、A2、B2…），
-// 場號 1、2、3 往復標示。只讀取、不存任何資料；已完賽的局劃掉，下一批 3 局標示出來。
+// 不標場號（未進行的局不知道會在哪個場）。只讀取、不存任何資料；已完賽的局劃掉，接下來 N 局（N＝場地數）標示出來。
 // ============================================================
 let _courtMerge = null; // { other: 另一場賽事資料 }
 
