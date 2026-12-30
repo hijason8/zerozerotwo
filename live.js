@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-45";
+} from "./utils.js?v=20261212-46";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-45";
+} from "./scheduler.js?v=20261212-46";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-45";
+} from "./globals.js?v=20261212-46";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -1127,6 +1127,8 @@ function renderCourtMergeModal() {
   _courtMerge.rows = rows;
   _courtMerge.labels = [labA, labB];
   const done = rows.filter(r => r.m.completed).length;
+  const leftA = A.filter(m => !m.completed).length;
+  const leftB = B.filter(m => !m.completed).length;
   const side = (arr) => (arr || []).map(x => escapeHTML(x)).join(" & ");
   const colors = ["#059669", "#0284c7"];
   const body = rows.map((r, i) => {
@@ -1146,7 +1148,11 @@ function renderCourtMergeModal() {
       <button type="button" onclick="copyCourtMerge()" class="card-inner border rounded-lg px-2 py-1 text-xs font-bold">${isZh ? "複製" : "Copy"}</button>
       <button type="button" onclick="refreshCourtMerge()" class="card-inner border rounded-lg px-2 py-1 text-xs font-bold">${isZh ? "更新" : "Refresh"}</button>
       <button type="button" id="court-unbind-btn" onclick="unbindCourtMerge()" class="card-inner border rounded-lg px-2 py-1 text-xs font-bold" style="color:#e11d48">${isZh ? "斷開" : "Unpair"}</button>`) + `
-    <div class="text-[11px] sub-text" style="margin-bottom:6px">${escapeHTML(labA)} + ${escapeHTML(labB)} ・ ${isZh ? `已完賽 ${done} / 共 ${rows.length} 局` : `${done} / ${rows.length} done`}</div>
+    <div class="text-xs" style="margin-bottom:8px;display:flex;flex-wrap:wrap;gap:4px 12px">
+      <span><b style="color:#059669">${escapeHTML(labA)}</b> ${isZh ? `剩 <b>${leftA}</b> 場` : `<b>${leftA}</b> left`}<span class="sub-text"> (${A.length - leftA}/${A.length})</span></span>
+      <span><b style="color:#0284c7">${escapeHTML(labB)}</b> ${isZh ? `剩 <b>${leftB}</b> 場` : `<b>${leftB}</b> left`}<span class="sub-text"> (${B.length - leftB}/${B.length})</span></span>
+      <span class="sub-text">${isZh ? `共已完賽 ${done} / ${rows.length}` : `${done} / ${rows.length} done`}</span>
+    </div>
     <div class="flex items-center gap-2 px-2" style="margin-bottom:2px">
       ${hd(isZh ? "順序" : "#", "width:24px")}${hd(isZh ? "組別" : "Group", "min-width:46px")}<span class="text-[10px] sub-text flex-1">${isZh ? "對戰（藍 vs 紅）" : "Match (blue vs red)"}</span>
     </div>
