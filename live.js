@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-34";
+} from "./utils.js?v=20261212-35";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-34";
+} from "./scheduler.js?v=20261212-35";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-34";
+} from "./globals.js?v=20261212-35";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -1084,7 +1084,7 @@ function renderCourtMergeModal() {
     const m = r.m;
     const isDone = !!m.completed;
     const isNext = !isDone && upNext < 3 && (upNext++, true);
-    const score = isDone ? `<span class="font-mono sub-text">${Number(m.blueScore) || 0}:${Number(m.redScore) || 0}</span>` : "";
+    const score = isDone ? `<span class="font-mono sub-text text-xs shrink-0">${Number(m.blueScore) || 0}:${Number(m.redScore) || 0}</span>` : "";
     return `<div class="flex items-center gap-2 px-2 py-1.5 rounded-lg ${isNext ? "border" : ""}" style="${isDone ? "opacity:.45;" : ""}${isNext ? "border-color:#f59e0b;background:rgba(245,158,11,.12);" : ""}">
       <span class="font-mono text-[11px] sub-text w-6 text-right shrink-0">${i + 1}</span>
       <span class="w-5 h-5 rounded-md text-[11px] font-black flex items-center justify-center shrink-0 card-inner border">${(i % 3) + 1}</span>
