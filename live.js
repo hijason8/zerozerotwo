@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-46";
+} from "./utils.js?v=20261212-47";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-46";
+} from "./scheduler.js?v=20261212-47";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-46";
+} from "./globals.js?v=20261212-47";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -932,7 +932,14 @@ async function openDuprExport() {
   const ymd = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`;
   const settings = {
     date: ymd(d0),
-    scoreType: (tData.scoringType && tData.scoringType !== "rally") ? "SIDEOUT" : "RALLY",
+    scoreType: (() => {
+      // 大螢幕每一局可選「落地得分／發球得分」：整場以用得最多的那種當預設（平手或都沒選就看賽事設定）；匯出視窗裡仍可自己改
+      let so = 0, ra = 0;
+      (tData.matches || []).forEach(m => { if (m && m.sm === "sideout") so++; else if (m && m.sm === "rally") ra++; });
+      if (so > ra) return "SIDEOUT";
+      if (ra > so) return "RALLY";
+      return (tData.scoringType && tData.scoringType !== "rally") ? "SIDEOUT" : "RALLY";
+    })(),
     event: (tData.name || "").trim() || "ZeroZeroTwo",
     // 建立賽事時沒有地點欄位，無法判斷；預設留空，只帶入這支手機上次為同一社團填過的地點
     location: (() => { try { return localStorage.getItem(`pb_dupr_loc_${club || "_"}`) || ""; } catch (e) { return ""; } })()
@@ -2201,24 +2208,18 @@ function toggleTvFullscreen() {
   try {
     if (document.fullscreenElement) { document.exitFullscreen(); return; }
     const p = document.documentElement.requestFullscreen();
-    // 手機（Android）全螢幕後順便鎖成橫向；iPhone 不支援就略過
-    if (p && p.then) p.then(() => { try { screen.orientation.lock("landscape").catch(() => {}); } catch (e) { /* 忽略 */ } }).catch(() => {});
+    if (p && p.catch) p.catch(() => {});
   } catch (e) { /* 有些瀏覽器不支援 */ }
 }
 window.toggleTvFullscreen = toggleTvFullscreen;
 
-// 手機直拿：整個畫面換成「請把手機轉橫」（網頁無法真正強制轉向，只能請使用者轉；轉橫後自動恢復）
-function tvNeedsRotate() {
-  const coarse = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
-  return coarse && window.innerHeight > window.innerWidth && window.innerWidth < 900;
-}
-// 進大螢幕時盡量全螢幕並鎖橫向（Android Chrome 可以；iPhone 與 LINE 內建瀏覽器不支援，就靠上面的提示）
+// 進大螢幕時盡量全螢幕（橫放、直放都能用，所以不再鎖定方向）
 function tvTryLandscape() {
   try {
     const el = document.documentElement;
     if (!el.requestFullscreen || document.fullscreenElement) return;
     const p = el.requestFullscreen();
-    if (p && p.then) p.then(() => { try { screen.orientation.lock("landscape").catch(() => {}); } catch (e) { /* 忽略 */ } }).catch(() => {});
+    if (p && p.catch) p.catch(() => {});
   } catch (e) { /* 忽略 */ }
 }
 
@@ -2236,6 +2237,13 @@ function tvStep(side, delta) {
   const v = side === "blue" ? cur.blueScore : cur.redScore;
   if (delta < 0 && !(Number(v) > 0)) return; // 0 分不能再減（避免資料庫出現負數）
   if (delta > 0 && Number(v) >= 99) return;
+  // 開局第一分用「直接填入」：記下這一局的記法，下一局才會沿用
+  if (!cur.sm && tvScoreOf(cur, "blue") === 0 && tvScoreOf(cur, "red") === 0) {
+    cur.sm = "manual";
+    const tObj = STATE.tournamentData;
+    const idx = tObj.matches.findIndex(x => x && x.id === cur.id);
+    if (STATE.db && idx !== -1) update(ref(STATE.db), { [`tournaments/${tObj.id}/matches/${idx}/sm`]: "manual" }).catch(() => {});
+  }
   syncLiveScore(cur.id, side, { delta });
   renderTvScreen(); // syncLiveScore 已先更新本機資料
 }
@@ -2247,6 +2255,190 @@ function tvFlip() {
   toggleMatchFlip(cur.id);
 }
 window.tvFlip = tvFlip;
+
+// ==================== 大螢幕：落地得分／發球得分（輔助記分） ====================
+// 只在大螢幕裡用，是「記憶輔助」：幫忙記得誰有球權、輪到誰發、現在幾比幾。App 本身的記分格子不變。
+// 每一局開打前（0 比 0、還沒按先發球）可選三種記法，選擇存在這一局的 sm：
+//   manual 直接填入（預設，沿用上一局的選擇）＝原本的 −1／+1；rally 落地得分；sideout 發球得分
+// 進行中的狀態都存在這一局裡，所以重新整理或換一支手機看都接得上：
+//   sv 有球權的隊（blue／red）、sn 第幾發球員（只有發球得分的雙打用，1 或 2）、si 目前發球的人（隊內第幾位）、
+//   rb／rr 藍／紅隊「右半場」的人（隊內第幾位，預設第 2 位），hist 最近 10 步的紀錄（撤銷用，每步一串文字）
+const TV_HIST_MAX = 10;
+const tvOther = t => (t === "blue" ? "red" : "blue");
+const tvNames = (m, t) => ((t === "blue" ? m.blue : m.red) || []).filter(Boolean);
+const tvSize = (m, t) => (tvNames(m, t).length >= 2 ? 2 : 1);
+const tvScoreOf = (m, t) => Number(t === "blue" ? m.blueScore : m.redScore) || 0;
+function tvRc(m, t) { const v = t === "blue" ? m.rb : m.rr; return v === 0 || v === 1 ? v : 1; }
+// 比分是雙數，發球的人站右半場；單數站左半場
+function tvParityServer(m, t) { return tvSize(m, t) < 2 ? 0 : (tvScoreOf(m, t) % 2 === 0 ? tvRc(m, t) : 1 - tvRc(m, t)); }
+
+// 沿用上一局的記法；前面都沒選過就是直接填入
+function tvDefaultMode(cur, ms) {
+  const i = ms.findIndex(m => m.id === cur.id);
+  for (let k = i - 1; k >= 0; k--) if (ms[k] && ms[k].sm) return ms[k].sm;
+  return "manual";
+}
+const tvSnap = m => [tvScoreOf(m, "blue"), tvScoreOf(m, "red"), m.sv || "-", Number(m.sn) || 0, Number(m.si) || 0, tvRc(m, "blue"), tvRc(m, "red")].join(",");
+function tvRestore(m, str) {
+  const p = String(str).split(",");
+  m.blueScore = Number(p[0]) || 0; m.redScore = Number(p[1]) || 0;
+  m.sv = p[2] === "blue" || p[2] === "red" ? p[2] : undefined;
+  m.sn = Number(p[3]) || 0; m.si = Number(p[4]) || 0;
+  m.rb = Number(p[5]) === 0 ? 0 : 1; m.rr = Number(p[6]) === 0 ? 0 : 1;
+}
+
+// 改這一局的狀態：本機先改先畫，再一次寫進資料庫（比分與狀態同一筆，不會只寫一半）
+function tvCommit(mutate, pushHist) {
+  const tObj = STATE.tournamentData;
+  const { cur } = tvCurrentMatch();
+  if (!tObj || !cur || cur.completed || !canScoreTournament(tObj)) return;
+  const idx = tObj.matches.findIndex(x => x && x.id === cur.id);
+  if (idx === -1) return;
+  const m = tObj.matches[idx];
+  const before = tvSnap(m);
+  mutate(m);
+  if (pushHist) {
+    const h = Array.isArray(m.hist) ? m.hist.slice() : [];
+    h.push(before);
+    while (h.length > TV_HIST_MAX) h.shift();
+    m.hist = h;
+  }
+  saveToLocalTournaments(tObj);
+  renderTvScreen();
+  if (!STATE.db) return;
+  const nz = v => (v === undefined || v === "" ? null : v);
+  const base = `tournaments/${tObj.id}/matches/${idx}`;
+  update(ref(STATE.db), {
+    [`${base}/blueScore`]: tvScoreOf(m, "blue"), [`${base}/redScore`]: tvScoreOf(m, "red"),
+    [`${base}/sm`]: nz(m.sm), [`${base}/sv`]: nz(m.sv), [`${base}/sn`]: nz(m.sn), [`${base}/si`]: nz(m.si),
+    [`${base}/rb`]: nz(m.rb), [`${base}/rr`]: nz(m.rr),
+    [`${base}/hist`]: Array.isArray(m.hist) && m.hist.length ? m.hist : null
+  }).catch(e => {
+    console.error("TV score sync error:", e);
+    showToast(STATE.lang === "zh-TW" ? "同步失敗，請檢查網路" : "Sync failed, check your network", "warning");
+  });
+}
+
+function tvPickMode(mode) {
+  const { cur } = tvCurrentMatch();
+  if (!cur || cur.completed || cur.sv) return;
+  tvCommit(m => { m.sm = mode; }, false);
+}
+window.tvPickMode = tvPickMode;
+
+// 按「某隊先發球」：正式開打。發球得分的雙打，開局那一發算第 2 發球員（報 0-0-2）
+function tvStart(team) {
+  const { ms, cur } = tvCurrentMatch();
+  if (!cur || cur.completed || cur.sv) return;
+  const mode = cur.sm || tvDefaultMode(cur, ms);
+  if (mode === "manual") return;
+  tvCommit(m => {
+    m.sm = mode; m.sv = team;
+    m.sn = mode === "sideout" && tvSize(m, team) === 2 ? 2 : 0;
+    m.si = tvSize(m, team) === 2 ? tvRc(m, team) : 0;
+  }, true);
+}
+window.tvStart = tvStart;
+
+// 「得分 +1」。有球權的隊得分：同隊兩人換邊；落地得分裡沒球權的隊贏球：加一分並拿到球權
+function tvScore(team) {
+  tvCommit(m => {
+    if (!m.sv) return;
+    const serving = m.sv === team;
+    if (!serving && m.sm !== "rally") return; // 發球得分：沒球權的隊不能直接加分
+    const k = team === "blue" ? "blueScore" : "redScore";
+    m[k] = Math.min(99, tvScoreOf(m, team) + 1);
+    if (serving) {
+      if (tvSize(m, team) === 2) { const rk = team === "blue" ? "rb" : "rr"; m[rk] = 1 - tvRc(m, team); }
+    } else {
+      m.sv = team; m.sn = 0; m.si = tvParityServer(m, team);
+    }
+  }, true);
+}
+window.tvScore = tvScore;
+
+// 發球得分：發球方輸了這一球。第 1 發球員輸 → 換同隊第 2 發球員；第 2 發球員輸（單打就是發球的人輸）→ 球權換對手
+function tvFault() {
+  tvCommit(m => {
+    if (!m.sv || m.sm !== "sideout") return;
+    const t = m.sv;
+    if (tvSize(m, t) === 2 && Number(m.sn) === 1) { m.sn = 2; m.si = 1 - Number(m.si || 0); return; }
+    const o = tvOther(t);
+    m.sv = o; m.sn = tvSize(m, o) === 2 ? 1 : 0; m.si = tvParityServer(m, o);
+  }, true);
+}
+window.tvFault = tvFault;
+
+// 撤銷：退回最近一步（兩隊的撤銷都是同一件事）。退到開局前，三個記法按鈕與先發球按鈕會回來
+function tvUndo() {
+  const { cur } = tvCurrentMatch();
+  if (!cur || !Array.isArray(cur.hist) || !cur.hist.length) return;
+  const h = cur.hist.slice();
+  const last = h.pop();
+  tvCommit(m => { tvRestore(m, last); m.hist = h; }, false);
+}
+window.tvUndo = tvUndo;
+
+// 站位對不上現場時，點兩位選手中間的圖示，這一隊的左右（或上下）互換。不算一步，撤銷不會動到它
+function tvSwapPlayers(team) {
+  tvCommit(m => { const rk = team === "blue" ? "rb" : "rr"; m[rk] = 1 - tvRc(m, team); }, false);
+}
+window.tvSwapPlayers = tvSwapPlayers;
+
+// 開打前的三個記法按鈕
+function tvModeBarHTML(mode, isZh) {
+  const items = [["manual", isZh ? "直接填入" : "Manual"], ["rally", isZh ? "落地得分" : "Rally"], ["sideout", isZh ? "發球得分" : "Side-out"]];
+  return `<div class="tv-modes">${items.map(([k, t]) => `<button type="button" class="tv-mbtn${k === mode ? " on" : ""}" onclick="tvPickMode('${k}')">${t}</button>`).join("")}</div>`;
+}
+
+// 一隊的選手：兩人照球場站位排（各隊自己的左／右半場），發球的人名字前有綠點，兩人中間是互換圖示
+function tvPlayersHTML(cur, team, boardIdx, portrait, started) {
+  const names = tvNames(cur, team);
+  const dot = i => (started && cur.sv === team && Number(cur.si) === i ? `<i class="tv-dot"></i>` : "");
+  const pn = i => `<span class="tv-pn">${dot(i)}${escapeHTML(names[i] || "")}</span>`;
+  if (names.length < 2) return `<div class="tv-pls">${pn(0)}</div>`;
+  const rc = tvRc(cur, team);
+  const rightFirst = portrait ? boardIdx === 0 : boardIdx === 1; // 直放：上面那隊面向下，右手邊在螢幕左；橫放：左邊那隊面向右，右手邊在下
+  const order = rightFirst ? [rc, 1 - rc] : [1 - rc, rc];
+  const icon = portrait ? "arrow-left-right" : "arrow-up-down";
+  return `<div class="tv-pls">${pn(order[0])}<button type="button" class="tv-swp" onclick="tvSwapPlayers('${team}')" aria-label="swap"><i data-lucide="${icon}" class="w-4 h-4"></i></button>${pn(order[1])}</div>`;
+}
+
+// 開打前（選先發球）與進行中的整塊版面；報分那一行放在版面下方
+function tvV2BoardHTML(cur, mode, started, isZh, portrait) {
+  const order = cur.flipped === true ? ["red", "blue"] : ["blue", "red"];
+  const label = t => (isZh ? (t === "blue" ? "藍隊" : "紅隊") : (t === "blue" ? "Blue" : "Red"));
+  const sideHTML = (team, bi) => {
+    let acts;
+    if (!started) {
+      acts = `<button type="button" class="tv-abtn main" onclick="tvStart('${team}')">${isZh ? `${label(team)}先發球` : `${label(team)} serves first`}</button>`;
+    } else {
+      const serving = cur.sv === team;
+      let fn, txt;
+      if (mode === "sideout" && !serving) {
+        fn = "tvFault()";
+        txt = tvSize(cur, cur.sv) === 2 && Number(cur.sn) === 1 ? (isZh ? "換第二發球員" : "2nd server") : (isZh ? `換${label(team)}發球` : `${label(team)} serves`);
+      } else {
+        fn = `tvScore('${team}')`;
+        txt = isZh ? `${label(team)}得分 +1` : `${label(team)} +1`;
+      }
+      acts = `<button type="button" class="tv-abtn main" onclick="${fn}">${txt}</button><button type="button" class="tv-abtn undo" onclick="tvUndo()">${isZh ? "撤銷" : "Undo"}</button>`;
+    }
+    return `<div class="tv-side ${team}${bi === 1 ? " second" : ""}">
+      ${tvPlayersHTML(cur, team, bi, portrait, started)}
+      <div class="tv-mid2"><div class="tv-score">${tvScoreOf(cur, team)}</div><div class="tv-acts">${acts}</div></div>
+    </div>`;
+  };
+  return `<div class="tv-board">${sideHTML(order[0], 0)}<div class="tv-net"></div>${sideHTML(order[1], 1)}</div>`;
+}
+
+// 標準報分：發球方分數-接球方分數（發球得分的雙打再加第幾發球員）
+function tvCallText(cur, mode) {
+  const t = cur.sv, o = tvOther(t);
+  let s = `${tvScoreOf(cur, t)}-${tvScoreOf(cur, o)}`;
+  if (mode === "sideout" && tvSize(cur, t) === 2 && Number(cur.sn)) s += `-${Number(cur.sn)}`;
+  return s;
+}
 
 function renderTvScreen() {
   const root = document.getElementById("tv-screen");
@@ -2295,6 +2487,14 @@ function renderTvScreen() {
   const blueHTML = side("blue", "blue", cur.blue, bs, blueWon);
   const redHTML = side("red", "red", cur.red, rs, redWon);
 
+  // 記法：開打前（0 比 0、還沒按先發球）顯示三個選項；選落地／發球得分就換成輔助記分版面，直接填入維持原樣
+  const started = !!cur.sv && canScore;
+  const pregame = canScore && !cur.sv && bs === 0 && rs === 0;
+  const mode = started ? (cur.sm || "rally") : (cur.sm || tvDefaultMode(cur, ms));
+  const isV2 = (started || pregame) && mode !== "manual";
+  const portrait = !!(window.matchMedia && window.matchMedia("(orientation: portrait)").matches);
+  const modeBar = pregame ? tvModeBarHTML(mode, isZh) : "";
+
   const nxt = ms.find(m => !m.completed && m.id !== cur.id);
   const joinNames = team => (team || []).filter(Boolean).join(" & ");
   let nextText = "";
@@ -2303,25 +2503,16 @@ function renderTvScreen() {
   else nextText = isZh ? "最後一局" : "Last game";
 
   const curIdx = ms.findIndex(m => m.id === cur.id);
-  if (tvNeedsRotate()) {
-    root.innerHTML = `<div class="tv-rotate">
-      <button type="button" onclick="closeTvScreen()" class="tv-btn tv-rotate-x" title="Close"><i data-lucide="x" class="w-5 h-5"></i></button>
-      <i data-lucide="smartphone" class="tv-rotate-icon"></i>
-      <div class="tv-rotate-t">${isZh ? "請把手機轉橫" : "Rotate your phone sideways"}</div>
-      <div class="tv-rotate-s">${isZh ? "若畫面沒有跟著轉，請到控制中心關閉「直向方向鎖定」" : "If it doesn't rotate, turn off Portrait Orientation Lock in Control Center"}</div>
-    </div>`;
-    lucide.createIcons({ root });
-    return;
-  }
-
   root.innerHTML = `
-    <div class="tv-wrap">
+    <div class="tv-wrap${isV2 ? " tv-v2" : ""}">
       <div class="tv-top">
         <span class="tv-title">${escapeHTML(tData.name || "")}</span>
         <span class="tv-game">${isZh ? `第 ${Number(cur.id)} 局` : `Game ${Number(cur.id)}`}${cur.completed ? `<em>${isZh ? "本局結束" : "Final"}</em>` : ""}</span>
         ${tvButtonsHTML(curIdx, ms.length, true, canScore)}
       </div>
-      <div class="tv-board">${cur.flipped === true ? redHTML + blueHTML : blueHTML + redHTML}</div>
+      ${modeBar}
+      ${isV2 ? tvV2BoardHTML(cur, mode, started, isZh, portrait) : `<div class="tv-board">${cur.flipped === true ? redHTML + blueHTML : blueHTML + redHTML}</div>`}
+      ${isV2 && started ? `<div class="tv-call">${tvCallText(cur, mode)}</div>` : ""}
       <div class="tv-next">${nextText}</div>
     </div>`;
   lucide.createIcons({ root });
