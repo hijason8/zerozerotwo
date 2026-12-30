@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-30";
+import { escapeHTML, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-32";
 
 // 產生不重複的賽事代碼：建立前先確認代碼沒人用過，避免覆蓋既有賽事
 async function generateUniqueTournamentId() {
@@ -35,7 +35,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-30";
+} from "./scheduler.js?v=20261212-32";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -52,7 +52,7 @@ import {
   addMyTournamentId,
   addCreatedTournamentId,
   openClubSpace
-} from "./globals.js?v=20261212-30";
+} from "./globals.js?v=20261212-32";
 
 const AUTO_GEN_HINT = {
   zh: { rotating: "產生「臨打」名額，成績不計入社團總戰績。",
@@ -463,7 +463,7 @@ const isTransientPlayer = (name) => {
       const isTeamMode = (partnerType === "fixed");
       const isSingles = (partnerType === "singles");
       const unitLabel = isTeamMode ? "隊" : "人";
-      const minUnits = isSingles ? 2 : 4;
+      const minUnits = (isSingles || isTeamMode) ? 2 : 4;
       const timeBox = document.getElementById("time-estimate-box");
       // 下方試算框只在平均模式、且有方案可選時顯示
       const showTimeBox = (show) => { if (timeBox) timeBox.classList.toggle("hidden", !show || mode !== "fair"); };
@@ -495,7 +495,7 @@ const isTransientPlayer = (name) => {
 
       // 全循環/公平輪播計算：
       function gcd(a, b) { return b === 0 ? a : gcd(b, a % b); }
-      const playersPerGame = isSingles ? 2 : 4;
+      const playersPerGame = (isSingles || isTeamMode) ? 2 : 4;
       const g = gcd(playersPerGame, n);
       const blockSize = n / g;       // 1 輪全循環總局數
       const gamesPerBlock = playersPerGame / g;   // 每人/隊每輪出場場數
@@ -1206,7 +1206,7 @@ const isTransientPlayer = (name) => {
         const partnerType = document.getElementById("create-partner-type")?.value || "rotating";
         const isTeamMode = (partnerType === "fixed");
         const isSingles = (partnerType === "singles");
-        const minUnits = isSingles ? 2 : 4;
+        const minUnits = (isSingles || isTeamMode) ? 2 : 4;
 
         // Validation for Direct Play mode
         if (entryMode === "instant") {
@@ -1223,7 +1223,7 @@ const isTransientPlayer = (name) => {
           if (mode === "fair" && uniquePlayers.length < minUnits) {
             showToast(
               STATE.lang === "zh-TW"
-                ? (isSingles ? "個人單打參賽選手至少需 2 人！" : "輪轉模式參賽單位至少需 4 個 (人/隊伍)！")
+                ? (isSingles ? "個人單打參賽選手至少需 2 人！" : (isTeamMode ? "固定搭檔至少需 2 隊！" : "輪轉模式參賽單位至少需 4 個 (人/隊伍)！"))
                 : `At least ${minUnits} units required for rotation mode!`,
               "error"
             );
@@ -1338,7 +1338,7 @@ const isTransientPlayer = (name) => {
             if (isSingles) {
               matches = generateSinglesSchedule(uniquePlayers, duration, 15, effectiveMode, customTotalGames);
             } else if (isTeamMode) {
-              matches = generateTeamRoundRobinSchedule(uniquePlayers);
+              matches = generateTeamRoundRobinSchedule(uniquePlayers, customTotalGames);
             } else {
               matches = generateRoundRobinSchedule(uniquePlayers, duration, 15, effectiveMode, customTotalGames);
             }

@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-30";
+} from "./utils.js?v=20261212-32";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-30";
+} from "./scheduler.js?v=20261212-32";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-30";
+} from "./globals.js?v=20261212-32";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -1243,7 +1243,7 @@ function renderLobbySchedulePlans(tData) {
   const players = (tData.players || []).map(p => p.trim()).filter(Boolean);
   const isSingles = (tData.partnerType === "singles");
   const isTeamMode = !!(tData.isTeamMode || tData.partnerType === "fixed");
-  const minUnits = isSingles ? 2 : 4;
+  const minUnits = (isSingles || isTeamMode) ? 2 : 4;
   const unitLabel = isTeamMode ? (isZh ? "隊" : "teams") : (isZh ? "人" : "players");
   const n = players.length;
 
@@ -1267,7 +1267,7 @@ function renderLobbySchedulePlans(tData) {
       startBtn.disabled = true;
       startBtn.classList.add("opacity-60", "cursor-not-allowed");
       const diff = minUnits - n;
-      startBtn.innerHTML = `<span>${isZh ? `等待選手報名中 (目前 ${n} 人，尚差 ${diff} 人開賽)` : `Waiting for players (${n}/${minUnits})...`}</span>`;
+      startBtn.innerHTML = `<span>${isZh ? (isTeamMode ? `等待隊伍報名中 (目前 ${n} 隊，尚差 ${diff} 隊開賽)` : `等待選手報名中 (目前 ${n} 人，尚差 ${diff} 人開賽)`) : `Waiting for players (${n}/${minUnits})...`}</span>`;
     }
     lucide.createIcons();
     return;
@@ -1285,7 +1285,7 @@ function renderLobbySchedulePlans(tData) {
 
   // 計算輪播參數
   function gcd(a, b) { return b === 0 ? a : gcd(b, a % b); }
-  const playersPerGame = isSingles ? 2 : 4;
+  const playersPerGame = (isSingles || isTeamMode) ? 2 : 4;
   const g = gcd(playersPerGame, n);
   const blockSize = n / g;
   const gamesPerBlock = playersPerGame / g;
@@ -1427,7 +1427,7 @@ function promptConfirmStartTournament(startMode = "schedule") {
   const players = (tData.players || []).map(p => p.trim()).filter(Boolean);
   const isSingles = (tData.partnerType === "singles");
   const isTeamMode = !!(tData.isTeamMode || tData.partnerType === "fixed");
-  const minUnits = isSingles ? 2 : 4;
+  const minUnits = (isSingles || isTeamMode) ? 2 : 4;
   const unitLabel = isTeamMode ? (isZh ? "隊" : "teams") : (isZh ? "人" : "players");
   const n = players.length;
 
@@ -1441,7 +1441,7 @@ function promptConfirmStartTournament(startMode = "schedule") {
     if (n < minUnits) {
       showToast(
         isZh
-          ? (isSingles ? `個人單打至少需 ${minUnits} 位選手！目前僅 ${n} 人。` : `雙打輪轉至少需 ${minUnits} 位參賽單位！目前僅 ${n} 人。`)
+          ? (isSingles ? `個人單打至少需 ${minUnits} 位選手！目前僅 ${n} 人。` : (isTeamMode ? `固定搭檔至少需 ${minUnits} 隊！目前僅 ${n} 隊。` : `雙打輪轉至少需 ${minUnits} 位參賽單位！目前僅 ${n} 人。`))
           : `At least ${minUnits} players required! Currently: ${n}`,
         "warning"
       );
@@ -1508,7 +1508,7 @@ function promptConfirmStartTournament(startMode = "schedule") {
     if (titleEl) titleEl.innerText = isZh ? "確認全員到齊，排賽開打？" : "Ready to Start?";
     if (subtitleEl) subtitleEl.innerText = isZh ? "即將正式生成賽程並鎖定報名" : "Games will be scheduled and sign-up will close";
 
-    const previewList = players.slice(0, 5).join("、") + (n > 5 ? ` 等共 ${n} 人` : "");
+    const previewList = players.slice(0, 5).join("、") + (n > 5 ? ` 等共 ${n} ${isTeamMode ? "隊" : "人"}` : "");
 
     if (summaryCard) {
       summaryCard.innerHTML = `
@@ -1567,7 +1567,7 @@ async function startTournamentFromLobby(startMode = 'schedule', confirmed = fals
   const players = (tData.players || []).map(p => p.trim()).filter(Boolean);
   const isSingles = (tData.partnerType === "singles");
   const isTeamMode = !!(tData.isTeamMode || tData.partnerType === "fixed");
-  const minUnits = isSingles ? 2 : 4;
+  const minUnits = (isSingles || isTeamMode) ? 2 : 4;
 
   // 1. 若點選「自由練球 / 暢打」
   if (startMode === 'practice') {
@@ -1595,7 +1595,7 @@ async function startTournamentFromLobby(startMode = 'schedule', confirmed = fals
   if (players.length < minUnits) {
     showToast(
       isZh
-        ? (isSingles ? `個人單打至少需 ${minUnits} 位選手！目前僅 ${players.length} 人。` : `雙打輪轉至少需 ${minUnits} 位參賽單位！目前僅 ${players.length} 人。`)
+        ? (isSingles ? `個人單打至少需 ${minUnits} 位選手！目前僅 ${players.length} 人。` : (isTeamMode ? `固定搭檔至少需 ${minUnits} 隊！目前僅 ${players.length} 隊。` : `雙打輪轉至少需 ${minUnits} 位參賽單位！目前僅 ${players.length} 人。`))
         : `At least ${minUnits} players required! Currently: ${players.length}`,
       "warning"
     );
@@ -1657,7 +1657,7 @@ async function startTournamentFromLobby(startMode = 'schedule', confirmed = fals
         if (isSingles) {
           matches = generateSinglesSchedule(players, duration, 15, effectiveMode, customTotalGames);
         } else if (isTeamMode) {
-          matches = generateTeamRoundRobinSchedule(players);
+          matches = generateTeamRoundRobinSchedule(players, customTotalGames);
         } else {
           matches = generateRoundRobinSchedule(players, duration, 15, effectiveMode, customTotalGames);
         }
