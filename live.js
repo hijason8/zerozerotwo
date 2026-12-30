@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-40";
+} from "./utils.js?v=20261212-41";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-40";
+} from "./scheduler.js?v=20261212-41";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-40";
+} from "./globals.js?v=20261212-41";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -946,7 +946,7 @@ window.openDuprExport = openDuprExport;
 
 // ============================================================
 // 場地表：把兩場賽事（例如 A 組、B 組）的局交錯排成一條順序（A1、B1、A2、B2…），
-// 不標場號（未進行的局不知道會在哪個場）。只讀取、不存任何資料；已完賽的局劃掉，接下來 N 局（N＝場地數）標示出來。
+// 不標場號（未進行的局不知道會在哪個場）。除了兩場互相記下對方號碼（pairedWith）外不存資料；已完賽的局劃掉，接下來 N 局（N＝場地數）標示出來。
 // ============================================================
 let _courtMerge = null; // { other: 另一場賽事資料 }
 
@@ -964,14 +964,39 @@ function courtMergeLabels(nameA, nameB) {
   return (la && lb) ? [la, lb] : [a, b];
 }
 
-function openCourtMerge() {
+// 綁定：兩場賽事互相記下對方的號碼（tournaments/{ID}/pairedWith），從哪一邊進去都直接看到場地表
+async function fetchTournamentForCourt(id) {
+  let t = null;
+  if (STATE.db) {
+    try { t = (await get(ref(STATE.db, `tournaments/${id}`))).val(); } catch (e) { }
+  }
+  if (!t) {
+    let local = {};
+    try { local = JSON.parse(localStorage.getItem("pb_tournaments") || "{}"); } catch (e) { }
+    t = local[id] || (Array.isArray(STATE.allTournamentsCache) ? STATE.allTournamentsCache.find(x => x && x.id === id) : null) || null;
+  }
+  return t;
+}
+
+async function openCourtMerge() {
   const cur = STATE.tournamentData;
   const isZh = (STATE.lang === "zh-TW");
   if (!cur || courtMatchList(cur).length === 0) {
     showToast(isZh ? "這場賽事還沒有賽程" : "No schedule yet", "warning");
     return;
   }
-  _courtMerge = { other: null };
+  _courtMerge = { other: null, armed: false };
+  if (cur.pairedWith) {
+    const other = await fetchTournamentForCourt(cur.pairedWith);
+    // 對方還在、也記著我，才算有效綁定；否則視為已解除（刪掉賽事、對方解除綁定）
+    if (other && other.pairedWith === cur.id && courtMatchList(other).length > 0) {
+      if (_courtMerge) { _courtMerge.other = { ...other, id: cur.pairedWith }; renderCourtMergeModal(); }
+      return;
+    }
+    if (STATE.db) { try { await update(ref(STATE.db, `tournaments/${cur.id}`), { pairedWith: null }); } catch (e) { } }
+    cur.pairedWith = null;
+    showToast(isZh ? "原本綁定的賽事已解除，請重新輸入" : "The paired tournament is gone. Enter a new one.", "info");
+  }
   renderCourtMergeModal();
 }
 window.openCourtMerge = openCourtMerge;
@@ -990,33 +1015,65 @@ function normalizeTournamentId(raw) {
   return m ? "T-" + m[1] : "";
 }
 
+// 輸入對方號碼、按確定：兩邊互相綁定
 async function pickCourtMergeOther(raw) {
   const isZh = (STATE.lang === "zh-TW");
   const id = normalizeTournamentId(raw);
   const cur = STATE.tournamentData || {};
   if (!id) { showToast(isZh ? "請輸入賽事號碼，例如 T-574368" : "Enter a tournament number, e.g. T-574368", "warning"); return; }
   if (id === cur.id) { showToast(isZh ? "這就是目前這場，請輸入另一組的號碼" : "That is the current tournament", "warning"); return; }
-  let other = null;
-  if (STATE.db) {
-    try { other = (await get(ref(STATE.db, `tournaments/${id}`))).val(); } catch (e) { }
-  }
-  if (!other) {
-    let local = {};
-    try { local = JSON.parse(localStorage.getItem("pb_tournaments") || "{}"); } catch (e) { }
-    other = local[id] || (Array.isArray(STATE.allTournamentsCache) ? STATE.allTournamentsCache.find(t => t && t.id === id) : null) || null;
-  }
+  if (!STATE.db) { showToast(isZh ? "目前連不上資料庫，無法綁定" : "Offline: cannot pair", "error"); return; }
+  const other = await fetchTournamentForCourt(id);
   if (!other) { showToast(isZh ? `找不到賽事 ${id}` : `Not found: ${id}`, "warning"); return; }
   if (courtMatchList(other).length === 0) { showToast(isZh ? "這場賽事還沒有賽程" : "That tournament has no schedule", "warning"); return; }
-  try { localStorage.setItem(`pb_court_pair_${cur.id}`, id); } catch (e) { }
-  if (_courtMerge) { _courtMerge.other = { ...other, id }; renderCourtMergeModal(); }
+  // 對方原本綁著別場：先讓那一場解除（一次只綁一組）
+  if (other.pairedWith && other.pairedWith !== cur.id) {
+    try { await update(ref(STATE.db, `tournaments/${other.pairedWith}`), { pairedWith: null }); } catch (e) { }
+  }
+  const res = await Promise.allSettled([
+    update(ref(STATE.db, `tournaments/${cur.id}`), { pairedWith: id }),
+    update(ref(STATE.db, `tournaments/${id}`), { pairedWith: cur.id })
+  ]);
+  if (res[0].status !== "fulfilled") { showToast(isZh ? "綁定失敗，請再試一次" : "Pairing failed", "error"); return; }
+  cur.pairedWith = id;
+  if (res[1].status !== "fulfilled") showToast(isZh ? "對方賽事已結束，只綁定了這一邊" : "Other tournament is finished; paired on this side only", "warning");
+  if (_courtMerge) { _courtMerge.other = { ...other, id, pairedWith: cur.id }; renderCourtMergeModal(); }
 }
 window.pickCourtMergeOther = pickCourtMergeOther;
 
 async function refreshCourtMerge() {
   if (!_courtMerge || !_courtMerge.other) return;
-  await pickCourtMergeOther(_courtMerge.other.id);
+  const id = _courtMerge.other.id;
+  const other = await fetchTournamentForCourt(id);
+  if (other && _courtMerge) { _courtMerge.other = { ...other, id }; renderCourtMergeModal(); }
 }
 window.refreshCourtMerge = refreshCourtMerge;
+
+// 斷開：第一下變成「確定斷開？」，3 秒內再按一下才執行
+async function unbindCourtMerge() {
+  if (!_courtMerge || !_courtMerge.other) return;
+  const isZh = (STATE.lang === "zh-TW");
+  const btn = document.getElementById("court-unbind-btn");
+  if (!_courtMerge.armed) {
+    _courtMerge.armed = true;
+    if (btn) btn.textContent = isZh ? "確定斷開？" : "Confirm?";
+    setTimeout(() => { if (_courtMerge) { _courtMerge.armed = false; const b = document.getElementById("court-unbind-btn"); if (b) b.textContent = isZh ? "斷開" : "Unpair"; } }, 3000);
+    return;
+  }
+  const cur = STATE.tournamentData || {};
+  const otherId = _courtMerge.other.id;
+  if (STATE.db) {
+    await Promise.allSettled([
+      update(ref(STATE.db, `tournaments/${cur.id}`), { pairedWith: null }),
+      update(ref(STATE.db, `tournaments/${otherId}`), { pairedWith: null })
+    ]);
+  }
+  cur.pairedWith = null;
+  if (_courtMerge) { _courtMerge.other = null; _courtMerge.armed = false; }
+  showToast(isZh ? "已斷開綁定" : "Unpaired", "success");
+  renderCourtMergeModal();
+}
+window.unbindCourtMerge = unbindCourtMerge;
 
 function renderCourtMergeModal() {
   if (!_courtMerge) return;
@@ -1041,12 +1098,10 @@ function renderCourtMergeModal() {
 
   // 步驟 1：輸入另一組的賽事號碼
   if (!_courtMerge.other) {
-    let last = "";
-    try { last = localStorage.getItem(`pb_court_pair_${cur.id}`) || ""; } catch (e) { }
     el.innerHTML = shell(head(isZh ? "場地表" : "Court sheet") + `
-      <p class="text-[11px] sub-text" style="margin-bottom:8px">${isZh ? `目前這場：${escapeHTML(cur.name || "")}（${escapeHTML(cur.id || "")}）。輸入同時進行的另一組的賽事號碼（賽事卡片上 T- 開頭的那串，例如 T-574368）。` : "Enter the other group's tournament number (e.g. T-574368)."}</p>
+      <p class="text-[11px] sub-text" style="margin-bottom:8px">${isZh ? `目前這場：${escapeHTML(cur.name || "")}（${escapeHTML(cur.id || "")}）。輸入同時進行的另一組的賽事號碼（賽事卡片上 T- 開頭的那串，例如 T-574368）。按確定後兩場會互相綁定，從哪一場進來都看得到場地表。` : "Enter the other group's tournament number (e.g. T-574368)."}</p>
       <div style="display:flex;gap:8px">
-        <input id="court-merge-input" type="text" value="${escapeHTML(last)}" placeholder="T-123456" autocomplete="off" autocapitalize="characters"
+        <input id="court-merge-input" type="text" placeholder="T-123456" autocomplete="off" autocapitalize="characters"
           class="card-inner border rounded-xl text-sm font-mono" style="flex:1;min-width:0;padding:8px 10px"
           onkeydown="if(event.key==='Enter'){pickCourtMergeOther(this.value)}">
         <button type="button" onclick="pickCourtMergeOther(document.getElementById('court-merge-input').value)" class="rounded-xl text-sm font-bold" style="padding:8px 16px;background:#059669;color:#fff">${isZh ? "確定" : "OK"}</button>
@@ -1092,7 +1147,8 @@ function renderCourtMergeModal() {
   }).join("");
   const hd = (txt, st) => `<span class="text-[10px] sub-text shrink-0 text-center" style="${st}">${txt}</span>`;
   el.innerHTML = shell(head(isZh ? "場地表（兩組交錯）" : "Court sheet", `
-      <button type="button" onclick="refreshCourtMerge()" class="card-inner border rounded-lg px-2 py-1 text-xs font-bold">${isZh ? "更新" : "Refresh"}</button>`) + `
+      <button type="button" onclick="refreshCourtMerge()" class="card-inner border rounded-lg px-2 py-1 text-xs font-bold">${isZh ? "更新" : "Refresh"}</button>
+      <button type="button" id="court-unbind-btn" onclick="unbindCourtMerge()" class="card-inner border rounded-lg px-2 py-1 text-xs font-bold" style="color:#e11d48">${isZh ? "斷開" : "Unpair"}</button>`) + `
     <div class="text-[11px] sub-text" style="margin-bottom:6px">${escapeHTML(labA)} + ${escapeHTML(labB)} ・ ${isZh ? `已完賽 ${done} / 共 ${rows.length} 局` : `${done} / ${rows.length} done`}</div>
     <div class="flex items-center gap-2" style="margin-bottom:8px">
       <span class="text-xs font-bold">${isZh ? "場地數" : "Courts"}</span>
