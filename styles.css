@@ -401,3 +401,19 @@ textarea {
 @media (orientation: portrait) {
   #tv-screen .tv-v2 .tv-side.second .tv-pt { text-align: center; }
 }
+
+/* iPhone 瀏海／圓角／底部橫條：大螢幕內容讓出安全區（index.html 的 viewport 已設 viewport-fit=cover），名字與按鈕不會被切到 */
+#tv-screen .tv-wrap {
+  padding-left: max(3vw, env(safe-area-inset-left, 0px));
+  padding-right: max(3vw, env(safe-area-inset-right, 0px));
+  padding-top: max(2.5vh, env(safe-area-inset-top, 0px));
+  padding-bottom: max(2.5vh, env(safe-area-inset-bottom, 0px));
+}
+@media (orientation: portrait) {
+  #tv-screen .tv-wrap {
+    padding-left: max(3vw, env(safe-area-inset-left, 0px));
+    padding-right: max(3vw, env(safe-area-inset-right, 0px));
+    padding-top: max(1.5vh, env(safe-area-inset-top, 0px));
+    padding-bottom: max(1.5vh, env(safe-area-inset-bottom, 0px));
+  }
+}
