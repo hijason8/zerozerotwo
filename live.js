@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-72";
+} from "./utils.js?v=20261212-73";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-72";
+} from "./scheduler.js?v=20261212-73";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-72";
+} from "./globals.js?v=20261212-73";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2481,16 +2481,17 @@ function tvUnlockAudio() {
     if (tvAudio.state === "suspended") tvAudio.resume();
   } catch (e) { /* 忽略 */ }
 }
-function tvCeremony() {
-  try { if (navigator.vibrate) navigator.vibrate([60, 50, 60]); } catch (e) { /* 忽略 */ }
-  try {
+function tvCeremony(on) {
+  try { if (navigator.vibrate) navigator.vibrate(on ? [80, 40, 80, 40, 80, 40, 220] : [120, 60, 120]); } catch (e) { /* 忽略 */ }
+  try { // 開啟：往上的五個音＋最後一個和弦；關閉：往下兩個音
     if (tvAudio) {
       const t = tvAudio.currentTime;
-      [[0, 880], [0.16, 1175]].forEach(([d, f]) => {
+      const notes = on ? [[0, 523], [0.11, 659], [0.22, 784], [0.33, 1047], [0.44, 1319], [0.6, 1047], [0.6, 1319], [0.6, 1568]] : [[0, 784], [0.14, 523]];
+      notes.forEach(([d, f]) => {
         const o = tvAudio.createOscillator(), g = tvAudio.createGain();
-        o.frequency.value = f; o.connect(g); g.connect(tvAudio.destination);
-        g.gain.setValueAtTime(0.18, t + d); g.gain.exponentialRampToValueAtTime(0.001, t + d + 0.12);
-        o.start(t + d); o.stop(t + d + 0.13);
+        o.type = "triangle"; o.frequency.value = f; o.connect(g); g.connect(tvAudio.destination);
+        g.gain.setValueAtTime(0.16, t + d); g.gain.exponentialRampToValueAtTime(0.001, t + d + (on && d >= 0.6 ? 0.5 : 0.16));
+        o.start(t + d); o.stop(t + d + (on && d >= 0.6 ? 0.52 : 0.18));
       });
     }
   } catch (e) { /* 忽略 */ }
@@ -2505,14 +2506,25 @@ function tvCeremony() {
     }
     l.click();
   } catch (e) { /* 忽略 */ }
+  try { // 全螢幕：琥珀色閃光、三圈往外擴的光環、中間大字彈出
+    const root = document.getElementById("tv-screen");
+    if (root) {
+      const fx = document.createElement("div");
+      fx.className = "tv-fx";
+      const isZh = STATE.lang === "zh-TW";
+      fx.innerHTML = `<i></i><i></i><i></i><b>${on ? (isZh ? "乒乓模式" : "TABLE TENNIS") : (isZh ? "回到匹克球" : "PICKLEBALL")}</b>`;
+      root.appendChild(fx);
+      setTimeout(() => fx.remove(), 1800);
+    }
+  } catch (e) { /* 忽略 */ }
 }
 function tvHoldStart() {
   clearTimeout(tvHoldTimer);
   tvUnlockAudio();
   tvHoldTimer = setTimeout(() => {
     tvTtOn = !tvTtOn;
-    tvCeremony();
     renderTvScreen();
+    tvCeremony(tvTtOn);
     const m = document.querySelector("#tv-screen .tv-modes");
     if (m) { m.classList.add("tv-flash"); setTimeout(() => m.classList.remove("tv-flash"), 800); }
   }, 3000);
