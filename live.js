@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-50";
+} from "./utils.js?v=20261212-51";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-50";
+} from "./scheduler.js?v=20261212-51";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-50";
+} from "./globals.js?v=20261212-51";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2268,6 +2268,9 @@ const tvOther = t => (t === "blue" ? "red" : "blue");
 const tvNames = (m, t) => ((t === "blue" ? m.blue : m.red) || []).filter(Boolean);
 const tvSize = (m, t) => (tvNames(m, t).length >= 2 ? 2 : 1);
 const tvScoreOf = (m, t) => Number(t === "blue" ? m.blueScore : m.redScore) || 0;
+// 這一局的輔助記分狀態還有效嗎？大螢幕每次動作都記下當時比分（sc）；如果之後有人在主頁面手動改了比分，
+// 兩邊對不上，就視為狀態過期：改回 0 比 0 → 當成新的一局（重新顯示選記法與先發球）；改成別的分數 → 退回手動，避免誤報發球
+const tvLive = m => !!m.sv && (m.sc == null || m.sc === `${tvScoreOf(m, "blue")},${tvScoreOf(m, "red")}`);
 function tvRc(m, t) { const v = t === "blue" ? m.rb : m.rr; return v === 0 || v === 1 ? v : 1; }
 // 比分是雙數，發球的人站右半場；單數站左半場
 function tvParityServer(m, t) { return tvSize(m, t) < 2 ? 0 : (tvScoreOf(m, t) % 2 === 0 ? tvRc(m, t) : 1 - tvRc(m, t)); }
@@ -2295,6 +2298,7 @@ function tvCommit(mutate, pushHist) {
   const idx = tObj.matches.findIndex(x => x && x.id === cur.id);
   if (idx === -1) return;
   const m = tObj.matches[idx];
+  if (m.sv && !tvLive(m)) { m.sv = undefined; m.sn = 0; m.si = 0; m.hist = undefined; } // 比分被主頁面手動改過：舊的發球狀態作廢，重新開局
   const before = tvSnap(m);
   mutate(m);
   if (pushHist) {
@@ -2303,6 +2307,7 @@ function tvCommit(mutate, pushHist) {
     while (h.length > TV_HIST_MAX) h.shift();
     m.hist = h;
   }
+  m.sc = `${tvScoreOf(m, "blue")},${tvScoreOf(m, "red")}`;
   saveToLocalTournaments(tObj);
   renderTvScreen();
   if (!STATE.db) return;
@@ -2311,7 +2316,7 @@ function tvCommit(mutate, pushHist) {
   update(ref(STATE.db), {
     [`${base}/blueScore`]: tvScoreOf(m, "blue"), [`${base}/redScore`]: tvScoreOf(m, "red"),
     [`${base}/sm`]: nz(m.sm), [`${base}/sv`]: nz(m.sv), [`${base}/sn`]: nz(m.sn), [`${base}/si`]: nz(m.si),
-    [`${base}/rb`]: nz(m.rb), [`${base}/rr`]: nz(m.rr),
+    [`${base}/rb`]: nz(m.rb), [`${base}/rr`]: nz(m.rr), [`${base}/sc`]: m.sc,
     [`${base}/hist`]: Array.isArray(m.hist) && m.hist.length ? m.hist : null
   }).catch(e => {
     console.error("TV score sync error:", e);
@@ -2321,7 +2326,7 @@ function tvCommit(mutate, pushHist) {
 
 function tvPickMode(mode) {
   const { cur } = tvCurrentMatch();
-  if (!cur || cur.completed || cur.sv) return;
+  if (!cur || cur.completed || tvLive(cur)) return;
   tvCommit(m => { m.sm = mode; }, false);
 }
 window.tvPickMode = tvPickMode;
@@ -2329,7 +2334,7 @@ window.tvPickMode = tvPickMode;
 // 按「某隊先發球」：正式開打。發球得分的雙打，開局那一發算第 2 發球員（報 0-0-2）
 function tvStart(team) {
   const { ms, cur } = tvCurrentMatch();
-  if (!cur || cur.completed || cur.sv) return;
+  if (!cur || cur.completed || tvLive(cur)) return;
   const mode = cur.sm || tvDefaultMode(cur, ms);
   if (mode === "manual") return;
   tvCommit(m => {
@@ -2488,8 +2493,8 @@ function renderTvScreen() {
   const redHTML = side("red", "red", cur.red, rs, redWon);
 
   // 記法：開打前（0 比 0、還沒按先發球）顯示三個選項；選落地／發球得分就換成輔助記分版面，直接填入維持原樣
-  const started = !!cur.sv && canScore;
-  const pregame = canScore && !cur.sv && bs === 0 && rs === 0;
+  const started = canScore && tvLive(cur);
+  const pregame = canScore && !started && bs === 0 && rs === 0;
   const mode = started ? (cur.sm || "rally") : (cur.sm || tvDefaultMode(cur, ms));
   const isV2 = (started || pregame) && mode !== "manual";
   const portrait = !!(window.matchMedia && window.matchMedia("(orientation: portrait)").matches);
