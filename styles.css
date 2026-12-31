@@ -355,6 +355,9 @@ textarea {
 /* ===== 大螢幕：落地得分／發球得分（tv-v2）與開場選記法 ===== */
 #tv-screen .tv-modes { display: flex; gap: 1.2vw; }
 #tv-screen .tv-mbtn { flex: 1; min-width: 0; border: 1px solid rgba(255,255,255,.35); border-radius: 1.6vh; background: transparent; color: #cbd5e1; font-weight: 700; font-size: clamp(14px, 3vh, 30px); padding: 1.2vh 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tv-screen .tv-opt { display: flex; align-items: center; justify-content: center; gap: 1.2vw; color: #cbd5e1; font-size: clamp(13px, 2.6vh, 26px); font-weight: 700; margin-top: 1vh; }
+#tv-screen .tv-opt select { background: rgba(255,255,255,.1); color: #fcd34d; border: 1px solid rgba(255,255,255,.35); border-radius: 1.2vh; font-weight: 700; font-size: inherit; padding: .6vh 1.2vw; }
+#tv-screen .tv-opt select option { color: #111; }
 #tv-screen .tv-mbtn.on { border: 2px solid #f59e0b; background: rgba(245,158,11,.15); color: #fcd34d; }
 #tv-screen .tv-v2 .tv-board { grid-template-columns: 1fr auto 1fr; gap: 0; }
 #tv-screen .tv-v2 .tv-net { border-left: 3px dashed rgba(255,255,255,.55); margin: 0 1.2vw; }
