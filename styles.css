@@ -371,7 +371,7 @@ textarea {
 #tv-screen .tv-v2 .tv-score { font-size: clamp(70px, 30vh, 420px); }
 #tv-screen .tv-acts { display: flex; gap: 1vw; width: 100%; }
 #tv-screen .tv-abtn { min-width: 0; border: 2px solid rgba(255,255,255,.5); border-radius: 1.6vh; background: transparent; color: #fff; font-weight: 800; font-size: clamp(14px, 3.2vh, 34px); padding: 1.6vh 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#tv-screen .tv-abtn.main { flex: 2; background: #fff; color: #0b1220; border-color: #fff; }
+#tv-screen .tv-abtn.main { flex: 1; background: #fff; color: #0b1220; border-color: #fff; }
 #tv-screen .tv-abtn.undo { flex: 1; }
 #tv-screen .tv-abtn:active, #tv-screen .tv-swp:active, #tv-screen .tv-mbtn:active { transform: scale(.96); }
 #tv-screen .tv-call { text-align: center; font-weight: 900; font-size: clamp(22px, 7vh, 90px); letter-spacing: .08em; white-space: nowrap; line-height: 1; font-variant-numeric: tabular-nums; }
@@ -393,4 +393,11 @@ textarea {
 @media (orientation: portrait) {
   #tv-screen .tv-names { flex-wrap: nowrap; width: 100%; }
   #tv-screen .tv-names > div { flex: 1 1 0; min-width: 0; font-size: clamp(16px, 3vh, 44px); }
+}
+
+/* 微調：大分數在版面中央（不貼上緣）、得分／失分兩顆一樣大、名字靠右那隊文字靠右 */
+#tv-screen .tv-v2 .tv-score { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+#tv-screen .tv-v2 .tv-side.second .tv-pt { text-align: right; }
+@media (orientation: portrait) {
+  #tv-screen .tv-v2 .tv-side.second .tv-pt { text-align: center; }
 }

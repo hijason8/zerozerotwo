@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-54";
+} from "./utils.js?v=20261212-55";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-54";
+} from "./scheduler.js?v=20261212-55";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-54";
+} from "./globals.js?v=20261212-55";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2409,7 +2409,9 @@ function tvPlayersHTML(cur, team, boardIdx, portrait, started) {
   const names = tvNames(cur, team);
   // 綠點的位置每個名字前面都留著，只有發球的人亮起來：換發球員時只有綠點在動，文字不會跟著跳
   const dot = i => `<i class="tv-dot${started && cur.sv === team && Number(cur.si) === i ? "" : " off"}"></i>`;
-  const pn = i => `<span class="tv-pn">${dot(i)}<span class="tv-pt">${escapeHTML(names[i] || "")}</span></span>`;
+  // 綠點放在名字靠球網的那一側（左邊那隊在名字右邊，右邊那隊在名字左邊）：iPhone 橫拿時左右外緣會被瀏海擋住
+  const dotFirst = !portrait && boardIdx === 1;
+  const pn = i => `<span class="tv-pn">${dotFirst ? dot(i) : ""}<span class="tv-pt">${escapeHTML(names[i] || "")}</span>${dotFirst ? "" : dot(i)}</span>`;
   if (names.length < 2) return `<div class="tv-pls">${pn(0)}</div>`;
   const rc = tvRc(cur, team);
   const rightFirst = portrait ? boardIdx === 0 : boardIdx === 1; // 直放：上面那隊面向下，右手邊在螢幕左；橫放：左邊那隊面向右，右手邊在下
@@ -2428,7 +2430,7 @@ function tvV2BoardHTML(cur, mode, started, isZh, portrait) {
     if (!started) {
       acts = `<button type="button" class="tv-abtn main" onclick="tvStart('${team}')">${isZh ? `${label(team)}先發球` : `${label(team)} serves first`}</button>`;
     } else if (cur.sv === team) {
-      acts = `<button type="button" class="tv-abtn main" onclick="tvScore('${team}')">${isZh ? "得分" : "Score"}</button><button type="button" class="tv-abtn" onclick="tvLose()">${isZh ? "失分" : "Lose"}</button>`;
+      acts = `<button type="button" class="tv-abtn main" onclick="tvScore('${team}')">${isZh ? "得分" : "Score"}</button><button type="button" class="tv-abtn main" onclick="tvLose()">${isZh ? "失分" : "Lose"}</button>`;
     } else {
       acts = `<button type="button" class="tv-abtn main" tabindex="-1" aria-hidden="true" style="visibility:hidden">&nbsp;</button>`;
     }
