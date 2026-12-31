@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-61";
+} from "./utils.js?v=20261212-62";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-61";
+} from "./scheduler.js?v=20261212-62";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-61";
+} from "./globals.js?v=20261212-62";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2508,7 +2508,8 @@ function tvZhNum(n) {
   const t = Math.floor(n / 10), o = n % 10;
   return (t === 1 ? "" : TV_ZH_DIG[t]) + "十" + (o ? TV_ZH_DIG[o] : "");
 }
-// 念：發球方分數比接發方分數；發球得分的雙打加第幾發球員，換發時前面加「換發」。落地得分只念兩個數字
+// 念：發球方分數比接發方分數。發球得分的雙打加「一發／二發」，換發球隊時前面加「換邊發球」；
+// 落地得分加「左側發／右側發」（發球的人站哪一半場；單打看分數單雙）
 function tvAnnounce() {
   if (!tvVoiceOn()) return;
   const { cur } = tvCurrentMatch();
@@ -2518,9 +2519,12 @@ function tvAnnounce() {
   const withSn = cur.sm === "sideout" && tvSize(cur, t) === 2 && Number(cur.sn);
   const changed = cur.sm === "sideout" && tvLastSv && tvLastSv !== t;
   tvLastSv = t;
-  let txt;
-  if (isZh) txt = `${changed ? "換發，" : ""}${tvZhNum(a)}比${tvZhNum(b)}${withSn ? `，第${tvZhNum(cur.sn)}發球員` : ""}`;
-  else txt = `${changed ? "Side out. " : ""}${a} to ${b}${withSn ? `, server ${cur.sn}` : ""}`;
+  let right = a % 2 === 0;
+  if (tvSize(cur, t) === 2) right = Number(cur.si || 0) === tvRc(cur, t);
+  const tail = cur.sm === "rally" ? (isZh ? (right ? "，右側發" : "，左側發") : (right ? ", right side" : ", left side"))
+    : withSn ? (isZh ? `，${tvZhNum(cur.sn)}發` : `, server ${cur.sn}`) : "";
+  const txt = isZh ? `${changed ? "換邊發球，" : ""}${tvZhNum(a)}比${tvZhNum(b)}${tail}`
+    : `${changed ? "Side out. " : ""}${a} to ${b}${tail}`;
   tvSpeak(txt);
 }
 function tvToggleVoice() {
