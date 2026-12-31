@@ -447,3 +447,17 @@ textarea {
   #tv-screen .tv-wrap.tv-pre .tv-score { font-size: clamp(48px, 13vh, 300px); }
   #tv-screen .tv-wrap.tv-pre .tv-side { padding-bottom: 10vh; }
 }
+
+/* 乒乓記法切換成功時，記法按鈕列閃一圈琥珀色光 */
+@keyframes tvflash { 0% { box-shadow: 0 0 0 0 rgba(245,158,11,.9); } 100% { box-shadow: 0 0 0 2.4vh rgba(245,158,11,0); } }
+#tv-screen .tv-modes.tv-flash { animation: tvflash .8s ease-out; border-radius: 1.6vh; }
+
+/* 切換乒乓記法的浮誇特效：全螢幕閃光＋三圈光環＋中間大字 */
+#tv-screen .tv-fx { position: absolute; inset: 0; z-index: 50; pointer-events: none; display: flex; align-items: center; justify-content: center; overflow: hidden; animation: tvfxbg 1.6s ease-out forwards; }
+#tv-screen .tv-fx i { position: absolute; width: 20vmin; height: 20vmin; border: .9vmin solid #fbbf24; border-radius: 50%; opacity: 0; animation: tvring 1.2s ease-out forwards; }
+#tv-screen .tv-fx i:nth-child(2) { animation-delay: .15s; }
+#tv-screen .tv-fx i:nth-child(3) { animation-delay: .3s; }
+#tv-screen .tv-fx b { position: relative; font-size: clamp(36px, 14vmin, 200px); font-weight: 900; color: #fff; text-shadow: 0 0 3vmin #f59e0b, 0 0 8vmin #f59e0b; white-space: nowrap; animation: tvpop 1.6s cubic-bezier(.2,1.4,.4,1) forwards; }
+@keyframes tvfxbg { 0% { background: rgba(251,191,36,.75); } 25% { background: rgba(251,191,36,.35); } 100% { background: rgba(251,191,36,0); } }
+@keyframes tvring { 0% { transform: scale(.3); opacity: .95; } 100% { transform: scale(7); opacity: 0; } }
+@keyframes tvpop { 0% { transform: scale(.2) rotate(-8deg); opacity: 0; } 25% { transform: scale(1.15) rotate(2deg); opacity: 1; } 40% { transform: scale(1); } 80% { opacity: 1; } 100% { transform: scale(1.1); opacity: 0; } }
