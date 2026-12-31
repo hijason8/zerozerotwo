@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-73";
+} from "./utils.js?v=20261212-74";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-73";
+} from "./scheduler.js?v=20261212-74";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-73";
+} from "./globals.js?v=20261212-74";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2474,26 +2474,33 @@ let tvTtOn = false, tvHoldTimer = null, tvAudio = null;
 // 切換成功的「儀式感」：震動（Android）、短短兩聲提示音、記法按鈕列閃一下，另外在 iPhone 上試著觸發 Safari 的開關觸感。
 // iPhone 的網頁不能用 vibrate，提示音要在手指按下的那一刻先喚醒（瀏覽器規定要有點擊動作才能出聲）
 function tvUnlockAudio() {
+  // iPhone 的聲音環境放一陣子或被別的聲音打斷後會變成「interrupted」，只在 suspended 時喚醒會漏掉，
+  // 第二次就沒聲音。所以每次按下都換一個新的、並收掉舊的（舊的不收，iPhone 最多只讓開幾個）
   try {
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return;
-    if (!tvAudio) tvAudio = new C();
-    if (tvAudio.state === "suspended") tvAudio.resume();
+    if (tvAudio) { try { tvAudio.close(); } catch (e) { /* 忽略 */ } }
+    tvAudio = new C();
+    tvAudio.resume();
+    const buf = tvAudio.createBuffer(1, 1, 22050), src = tvAudio.createBufferSource(); // 播一格無聲的，iPhone 才算解鎖
+    src.buffer = buf; src.connect(tvAudio.destination); src.start(0);
   } catch (e) { /* 忽略 */ }
 }
 function tvCeremony(on) {
   try { if (navigator.vibrate) navigator.vibrate(on ? [80, 40, 80, 40, 80, 40, 220] : [120, 60, 120]); } catch (e) { /* 忽略 */ }
   try { // 開啟：往上的五個音＋最後一個和弦；關閉：往下兩個音
-    if (tvAudio) {
-      const t = tvAudio.currentTime;
+    const ac = tvAudio;
+    const play = () => {
+      const t = ac.currentTime;
       const notes = on ? [[0, 523], [0.11, 659], [0.22, 784], [0.33, 1047], [0.44, 1319], [0.6, 1047], [0.6, 1319], [0.6, 1568]] : [[0, 784], [0.14, 523]];
       notes.forEach(([d, f]) => {
-        const o = tvAudio.createOscillator(), g = tvAudio.createGain();
-        o.type = "triangle"; o.frequency.value = f; o.connect(g); g.connect(tvAudio.destination);
+        const o = ac.createOscillator(), g = ac.createGain();
+        o.type = "triangle"; o.frequency.value = f; o.connect(g); g.connect(ac.destination);
         g.gain.setValueAtTime(0.16, t + d); g.gain.exponentialRampToValueAtTime(0.001, t + d + (on && d >= 0.6 ? 0.5 : 0.16));
         o.start(t + d); o.stop(t + d + (on && d >= 0.6 ? 0.52 : 0.18));
       });
-    }
+    };
+    if (ac) { if (ac.state === "running") play(); else ac.resume().then(play).catch(play); }
   } catch (e) { /* 忽略 */ }
   try { // iPhone Safari：點一下隱藏的開關會有觸感（不保證每台都有）
     let l = document.getElementById("tv-haptic");
