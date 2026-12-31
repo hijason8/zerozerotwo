@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-71";
+} from "./utils.js?v=20261212-72";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-71";
+} from "./scheduler.js?v=20261212-72";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-71";
+} from "./globals.js?v=20261212-72";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2470,13 +2470,51 @@ window.tvSwapPlayers = tvSwapPlayers;
 // 開打前的三個記法按鈕
 // 隱藏的「乒乓」：長按左上角「第 N 局」3 秒才出現（再長按 3 秒收回），出現時蓋掉落地得分與發球得分兩個按鈕。
 // 沒真的選它就只存在這次畫面，離開再進來就沒了；選了乒乓的局會記在 sm，所以那一局（與沿用它的下一局）一直看得到
-let tvTtOn = false, tvHoldTimer = null;
+let tvTtOn = false, tvHoldTimer = null, tvAudio = null;
+// 切換成功的「儀式感」：震動（Android）、短短兩聲提示音、記法按鈕列閃一下，另外在 iPhone 上試著觸發 Safari 的開關觸感。
+// iPhone 的網頁不能用 vibrate，提示音要在手指按下的那一刻先喚醒（瀏覽器規定要有點擊動作才能出聲）
+function tvUnlockAudio() {
+  try {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return;
+    if (!tvAudio) tvAudio = new C();
+    if (tvAudio.state === "suspended") tvAudio.resume();
+  } catch (e) { /* 忽略 */ }
+}
+function tvCeremony() {
+  try { if (navigator.vibrate) navigator.vibrate([60, 50, 60]); } catch (e) { /* 忽略 */ }
+  try {
+    if (tvAudio) {
+      const t = tvAudio.currentTime;
+      [[0, 880], [0.16, 1175]].forEach(([d, f]) => {
+        const o = tvAudio.createOscillator(), g = tvAudio.createGain();
+        o.frequency.value = f; o.connect(g); g.connect(tvAudio.destination);
+        g.gain.setValueAtTime(0.18, t + d); g.gain.exponentialRampToValueAtTime(0.001, t + d + 0.12);
+        o.start(t + d); o.stop(t + d + 0.13);
+      });
+    }
+  } catch (e) { /* 忽略 */ }
+  try { // iPhone Safari：點一下隱藏的開關會有觸感（不保證每台都有）
+    let l = document.getElementById("tv-haptic");
+    if (!l) {
+      l = document.createElement("label");
+      l.id = "tv-haptic";
+      l.style.cssText = "position:fixed;left:-99px;top:-99px;opacity:0;pointer-events:none";
+      l.innerHTML = '<input type="checkbox" switch>';
+      document.body.appendChild(l);
+    }
+    l.click();
+  } catch (e) { /* 忽略 */ }
+}
 function tvHoldStart() {
   clearTimeout(tvHoldTimer);
+  tvUnlockAudio();
   tvHoldTimer = setTimeout(() => {
     tvTtOn = !tvTtOn;
-    try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) { /* 忽略 */ }
+    tvCeremony();
     renderTvScreen();
+    const m = document.querySelector("#tv-screen .tv-modes");
+    if (m) { m.classList.add("tv-flash"); setTimeout(() => m.classList.remove("tv-flash"), 800); }
   }, 3000);
 }
 function tvHoldEnd() { clearTimeout(tvHoldTimer); }

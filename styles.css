@@ -447,3 +447,7 @@ textarea {
   #tv-screen .tv-wrap.tv-pre .tv-score { font-size: clamp(48px, 13vh, 300px); }
   #tv-screen .tv-wrap.tv-pre .tv-side { padding-bottom: 10vh; }
 }
+
+/* 乒乓記法切換成功時，記法按鈕列閃一圈琥珀色光 */
+@keyframes tvflash { 0% { box-shadow: 0 0 0 0 rgba(245,158,11,.9); } 100% { box-shadow: 0 0 0 2.4vh rgba(245,158,11,0); } }
+#tv-screen .tv-modes.tv-flash { animation: tvflash .8s ease-out; border-radius: 1.6vh; }
