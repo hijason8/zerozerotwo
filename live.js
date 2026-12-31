@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-58";
+} from "./utils.js?v=20261212-59";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-58";
+} from "./scheduler.js?v=20261212-59";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-58";
+} from "./globals.js?v=20261212-59";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2369,8 +2369,8 @@ function tvScore(team) {
     const k = team === "blue" ? "blueScore" : "redScore";
     m[k] = Math.min(99, tvScoreOf(m, team) + 1);
     if (serving) {
-      // 要換位：兩人換邊、同一人繼續發；不換位：沒人動，換成站在「單雙對應那一邊」的人發
-      if (tvSize(m, team) === 2 && Number(m.sw) === 1) { const rk = team === "blue" ? "rb" : "rr"; m[rk] = 1 - tvRc(m, team); }
+      // 發球得分一律換位；落地得分看選項：要換位＝兩人換邊、同一人繼續發；不換位＝沒人動，換成站在「單雙對應那一邊」的人發
+      if (tvSize(m, team) === 2 && (m.sm === "sideout" || Number(m.sw) === 1)) { const rk = team === "blue" ? "rb" : "rr"; m[rk] = 1 - tvRc(m, team); }
       else if (tvSize(m, team) === 2) m.si = tvParityServer(m, team);
     } else {
       m.sv = team; m.sn = 0; m.si = tvParityServer(m, team);
