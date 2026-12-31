@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-73";
+} from "./utils.js?v=20261212-77";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-73";
+} from "./scheduler.js?v=20261212-77";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-73";
+} from "./globals.js?v=20261212-77";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2359,18 +2359,16 @@ function tvPickMode(mode) {
 window.tvPickMode = tvPickMode;
 
 // 落地得分的下拉選項：得分後同隊要不要換位（只在開打前能改）
-let tvSwOpen = false, tvTgOpen = false; // 下拉有沒有展開（只是畫面狀態，不存資料庫）
+let tvSwOpen = false; // 下拉有沒有展開（只是畫面狀態，不存資料庫）
 function tvToggleSw() { tvSwOpen = !tvSwOpen; renderTvScreen(); }
 window.tvToggleSw = tvToggleSw;
-function tvToggleTg() { tvTgOpen = !tvTgOpen; renderTvScreen(); }
-window.tvToggleTg = tvToggleTg;
-function tvPickGoal(v) {
-  tvTgOpen = false;
+// 乒乓：直接按 11／15／21 其中一顆＝選乒乓記法並設定每局幾分（只在開打前能改）
+function tvPickTt(v) {
   const { cur } = tvCurrentMatch();
   if (!cur || cur.completed || tvLive(cur)) return;
-  tvCommit(m => { m.tg = [11, 15, 21].includes(Number(v)) ? Number(v) : 11; }, false);
+  tvCommit(m => { m.sm = "tt"; m.tg = [11, 15, 21].includes(Number(v)) ? Number(v) : 11; }, false);
 }
-window.tvPickGoal = tvPickGoal;
+window.tvPickTt = tvPickTt;
 function tvPickSwap(v) {
   tvSwOpen = false;
   const { cur } = tvCurrentMatch();
@@ -2474,26 +2472,41 @@ let tvTtOn = false, tvHoldTimer = null, tvAudio = null;
 // 切換成功的「儀式感」：震動（Android）、短短兩聲提示音、記法按鈕列閃一下，另外在 iPhone 上試著觸發 Safari 的開關觸感。
 // iPhone 的網頁不能用 vibrate，提示音要在手指按下的那一刻先喚醒（瀏覽器規定要有點擊動作才能出聲）
 function tvUnlockAudio() {
+  // iPhone 的聲音環境放一陣子或被別的聲音打斷後會變成「interrupted」，只在 suspended 時喚醒會漏掉，
+  // 第二次就沒聲音。所以每次按下都換一個新的、並收掉舊的（舊的不收，iPhone 最多只讓開幾個）
   try {
     const C = window.AudioContext || window.webkitAudioContext;
     if (!C) return;
-    if (!tvAudio) tvAudio = new C();
-    if (tvAudio.state === "suspended") tvAudio.resume();
+    if (tvAudio) { try { tvAudio.close(); } catch (e) { /* 忽略 */ } }
+    tvAudio = new C();
+    tvAudio.resume();
+    const buf = tvAudio.createBuffer(1, 1, 22050), src = tvAudio.createBufferSource(); // 播一格無聲的，iPhone 才算解鎖
+    src.buffer = buf; src.connect(tvAudio.destination); src.start(0);
   } catch (e) { /* 忽略 */ }
 }
 function tvCeremony(on) {
   try { if (navigator.vibrate) navigator.vibrate(on ? [80, 40, 80, 40, 80, 40, 220] : [120, 60, 120]); } catch (e) { /* 忽略 */ }
-  try { // 開啟：往上的五個音＋最後一個和弦；關閉：往下兩個音
-    if (tvAudio) {
-      const t = tvAudio.currentTime;
-      const notes = on ? [[0, 523], [0.11, 659], [0.22, 784], [0.33, 1047], [0.44, 1319], [0.6, 1047], [0.6, 1319], [0.6, 1568]] : [[0, 784], [0.14, 523]];
-      notes.forEach(([d, f]) => {
-        const o = tvAudio.createOscillator(), g = tvAudio.createGain();
-        o.type = "triangle"; o.frequency.value = f; o.connect(g); g.connect(tvAudio.destination);
-        g.gain.setValueAtTime(0.16, t + d); g.gain.exponentialRampToValueAtTime(0.001, t + d + (on && d >= 0.6 ? 0.5 : 0.16));
-        o.start(t + d); o.stop(t + d + (on && d >= 0.6 ? 0.52 : 0.18));
-      });
-    }
+  try { // 開啟：「遊戲升級」——快速琶音一路爬到高音，最後閃閃發亮的和弦（約 2 秒）；關閉：往下兩個音
+    const ac = tvAudio;
+    const tone = (f, t0, dur, type, vol) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.value = f; o.connect(g); g.connect(ac.destination);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    };
+    const chord = (fs, t0, dur, type, vol) => fs.forEach(f => tone(f, t0, dur, type, vol / fs.length * 1.8));
+    const play = () => {
+      const t = ac.currentTime + 0.05;
+      if (on) {
+        [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760, 2093].forEach((f, j) => tone(f, t + j * 0.075, 0.14, "triangle", 0.09));
+        [2093, 2637, 3136, 2637, 3136, 4186].forEach((f, j) => tone(f, t + 0.9 + j * 0.09, 0.5, "sine", 0.05));
+        chord([523, 659, 784, 1047], t + 0.9, 1.2, "triangle", 0.12);
+      } else {
+        tone(784, t, 0.18, "triangle", 0.12);
+        tone(523, t + 0.14, 0.25, "triangle", 0.12);
+      }
+    };
+    if (ac) { if (ac.state === "running") play(); else ac.resume().then(play).catch(play); }
   } catch (e) { /* 忽略 */ }
   try { // iPhone Safari：點一下隱藏的開關會有觸感（不保證每台都有）
     let l = document.getElementById("tv-haptic");
@@ -2512,9 +2525,9 @@ function tvCeremony(on) {
       const fx = document.createElement("div");
       fx.className = "tv-fx";
       const isZh = STATE.lang === "zh-TW";
-      fx.innerHTML = `<i></i><i></i><i></i><b>${on ? (isZh ? "乒乓模式" : "TABLE TENNIS") : (isZh ? "回到匹克球" : "PICKLEBALL")}</b>`;
+      fx.innerHTML = `<i></i><i></i><i></i><i></i><i></i><b>${on ? "ALLY MODE" : "PICKLEBALL"}</b>`;
       root.appendChild(fx);
-      setTimeout(() => fx.remove(), 1800);
+      setTimeout(() => fx.remove(), 3800);
     }
   } catch (e) { /* 忽略 */ }
 }
@@ -2522,9 +2535,12 @@ function tvHoldStart() {
   clearTimeout(tvHoldTimer);
   tvUnlockAudio();
   tvHoldTimer = setTimeout(() => {
-    tvTtOn = !tvTtOn;
+    const { cur } = tvCurrentMatch();
+    let on;
+    if (cur && cur.sm === "tt" && !tvLive(cur) && !cur.completed) { tvTtOn = false; on = false; tvPickMode("manual"); } // 已選了乒乓：長按退回手動（三個記法按鈕回來）
+    else { tvTtOn = !tvTtOn; on = tvTtOn; }
     renderTvScreen();
-    tvCeremony(tvTtOn);
+    tvCeremony(on);
     const m = document.querySelector("#tv-screen .tv-modes");
     if (m) { m.classList.add("tv-flash"); setTimeout(() => m.classList.remove("tv-flash"), 800); }
   }, 3000);
@@ -2532,10 +2548,11 @@ function tvHoldStart() {
 function tvHoldEnd() { clearTimeout(tvHoldTimer); }
 window.tvHoldStart = tvHoldStart; window.tvHoldEnd = tvHoldEnd;
 function tvModeBarHTML(mode, isZh, sw, tg) {
-  const items = tvTtOn || mode === "tt"
-    ? [["manual", isZh ? "手動" : "Manual"], ["tt", isZh ? "乒乓" : "Table tennis"]]
-    : [["manual", isZh ? "手動" : "Manual"], ["rally", isZh ? "落地得分" : "Rally"], ["sideout", isZh ? "發球得分" : "Side-out"]];
-  return `<div class="tv-modes">${items.map(([k, t]) => `<button type="button" class="tv-mbtn${k === mode ? " on" : ""}" onclick="tvPickMode('${k}')">${t}</button>`).join("")}</div>${mode === "rally" ? tvSwapOptHTML(sw, isZh) : mode === "tt" ? tvGoalOptHTML(tg, isZh) : ""}`;
+  if (tvTtOn || mode === "tt") { // 乒乓：不要有「手動」，直接 11／15／21 三顆
+    return `<div class="tv-modes">${[11, 15, 21].map(v => `<button type="button" class="tv-mbtn${mode === "tt" && tg === v ? " on" : ""}" onclick="tvPickTt(${v})">${v}</button>`).join("")}</div>`;
+  }
+  const items = [["manual", isZh ? "手動" : "Manual"], ["rally", isZh ? "落地得分" : "Rally"], ["sideout", isZh ? "發球得分" : "Side-out"]];
+  return `<div class="tv-modes">${items.map(([k, t]) => `<button type="button" class="tv-mbtn${k === mode ? " on" : ""}" onclick="tvPickMode('${k}')">${t}</button>`).join("")}</div>${mode === "rally" ? tvSwapOptHTML(sw, isZh) : ""}`;
 }
 
 // 落地得分的下拉：平常只有一行（得分後同隊換位：不換 ▾），點開後兩個選項，選中的用黃框，點選後收起
@@ -2549,10 +2566,6 @@ function tvOptHTML(lab, opts, sel, open, toggleFn, pickFn) {
 function tvSwapOptHTML(sw, isZh) {
   return tvOptHTML(isZh ? "得分後同隊換位" : "Swap after point", [[0, isZh ? "不換" : "No"], [1, isZh ? "要換" : "Yes"]], sw ? 1 : 0, tvSwOpen, "tvToggleSw", "tvPickSwap");
 }
-function tvGoalOptHTML(tg, isZh) {
-  return tvOptHTML(isZh ? "每局幾分" : "Game to", [[11, "11"], [15, "15"], [21, "21"]], tg, tvTgOpen, "tvToggleTg", "tvPickGoal");
-}
-
 // 一隊的選手：兩人照球場站位排（各隊自己的左／右半場），發球的人名字前有綠點，兩人中間是互換圖示
 function tvPlayersHTML(cur, team, boardIdx, portrait, started) {
   const names = tvNames(cur, team);
