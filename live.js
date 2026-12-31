@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-64";
+} from "./utils.js?v=20261212-65";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-64";
+} from "./scheduler.js?v=20261212-65";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-64";
+} from "./globals.js?v=20261212-65";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2443,7 +2443,7 @@ function tvSwapPlayers(team) {
 window.tvSwapPlayers = tvSwapPlayers;
 
 // 開打前的三個記法按鈕
-// 隱藏的「乒乓」：長按左上角「第 N 局」10 秒才出現（再長按 10 秒收回），出現時蓋掉落地得分與發球得分兩個按鈕。
+// 隱藏的「乒乓」：長按左上角「第 N 局」3 秒才出現（再長按 3 秒收回），出現時蓋掉落地得分與發球得分兩個按鈕。
 // 沒真的選它就只存在這次畫面，離開再進來就沒了；選了乒乓的局會記在 sm，所以那一局（與沿用它的下一局）一直看得到
 let tvTtOn = false, tvHoldTimer = null;
 function tvHoldStart() {
@@ -2452,7 +2452,7 @@ function tvHoldStart() {
     tvTtOn = !tvTtOn;
     try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) { /* 忽略 */ }
     renderTvScreen();
-  }, 10000);
+  }, 3000);
 }
 function tvHoldEnd() { clearTimeout(tvHoldTimer); }
 window.tvHoldStart = tvHoldStart; window.tvHoldEnd = tvHoldEnd;

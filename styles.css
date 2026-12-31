@@ -447,3 +447,8 @@ textarea {
   #tv-screen .tv-wrap.tv-pre .tv-score { font-size: clamp(48px, 13vh, 300px); }
   #tv-screen .tv-wrap.tv-pre .tv-side { padding-bottom: 10vh; }
 }
+
+/* 直放：上面那隊的分數轉 180 度（對面的人正著看）；只轉分數數字，名字與按鈕不動 */
+@media (orientation: portrait) {
+  #tv-screen .tv-board > .tv-side:first-child .tv-score { transform: rotate(180deg); }
+}
