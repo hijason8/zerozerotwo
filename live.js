@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-77";
+} from "./utils.js?v=20261212-78";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-77";
+} from "./scheduler.js?v=20261212-78";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-77";
+} from "./globals.js?v=20261212-78";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2208,14 +2208,33 @@ function closeTvScreen() {
 }
 window.closeTvScreen = closeTvScreen;
 
-function toggleTvFullscreen() {
-  try {
-    if (document.fullscreenElement) { document.exitFullscreen(); return; }
-    const p = document.documentElement.requestFullscreen();
-    if (p && p.catch) p.catch(() => {});
-  } catch (e) { /* 有些瀏覽器不支援 */ }
+// 大螢幕的「完賽」鈕：用目前比分直接完賽（不用退出去賽程頁按）。0:0 時先問一次。
+async function tvFinish() {
+  const tObj = STATE.tournamentData;
+  const { cur } = tvCurrentMatch();
+  if (!tObj || !cur || cur.completed || !canScoreTournament(tObj)) return;
+  const isZh = STATE.lang === "zh-TW";
+  const bs = cur.blueScore != null ? Number(cur.blueScore) : 0;
+  const rs = cur.redScore != null ? Number(cur.redScore) : 0;
+  if (bs === 0 && rs === 0 && !confirm(isZh ? "雙方比分皆為 0 : 0，確定要完賽嗎？" : "Scores are 0 : 0, finish this game?")) return;
+  const idx = tObj.matches.findIndex(m => m.id === cur.id);
+  if (idx === -1) return;
+  const m = tObj.matches[idx];
+  m.blueScore = bs; m.redScore = rs; m.completed = true; m.voided = false; m.sc = null;
+  saveToLocalTournaments(tObj);
+  renderTvScreen();
+  showToast(isZh ? "本局完賽" : "Game finished", "success");
+  if (STATE.db) {
+    try {
+      const base = `tournaments/${tObj.id}/matches/${idx}`;
+      await update(ref(STATE.db), { [`${base}/blueScore`]: bs, [`${base}/redScore`]: rs, [`${base}/completed`]: true, [`${base}/voided`]: false, [`${base}/sc`]: null });
+    } catch (e) {
+      console.error("Save score error:", e);
+      showToast(isZh ? "雲端同步失敗，已存至本地" : "Cloud sync failed, saved locally", "warning");
+    }
+  }
 }
-window.toggleTvFullscreen = toggleTvFullscreen;
+window.tvFinish = tvFinish;
 
 // 進大螢幕時盡量全螢幕（橫放、直放都能用，所以不再鎖定方向）
 function tvTryLandscape() {
@@ -2756,7 +2775,7 @@ function tvButtonsHTML(curIdx, total, showNav, canScore, showUndo, showVoice) {
   const voice = showVoice ? `
     <button type="button" onclick="tvToggleVoice()" class="tv-btn" title="${STATE.lang === "zh-TW" ? (von ? "關閉播報" : "開啟播報") : "Voice"}" aria-label="voice"><i data-lucide="${von ? "volume-2" : "volume-x"}" class="w-5 h-5"></i></button>` : "";
   return `<span class="tv-btns">${voice}${undo}${swap}
-    <button type="button" onclick="toggleTvFullscreen()" class="tv-btn" title="Fullscreen"><i data-lucide="maximize" class="w-5 h-5"></i></button>
+${canScore ? `<button type="button" onclick="tvFinish()" class="tv-btn" title="${STATE.lang === "zh-TW" ? "完賽" : "Finish"}" aria-label="${STATE.lang === "zh-TW" ? "完賽" : "Finish"}"><i data-lucide="check" class="w-5 h-5"></i></button>` : ""}
     <button type="button" onclick="closeTvScreen()" class="tv-btn" title="Close"><i data-lucide="x" class="w-5 h-5"></i></button>
   </span>`;
 }
