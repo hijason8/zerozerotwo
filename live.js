@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-80";
+} from "./utils.js?v=20261212-81";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-80";
+} from "./scheduler.js?v=20261212-81";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-80";
+} from "./globals.js?v=20261212-81";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2215,7 +2215,8 @@ async function tvFinish() {
   const isZh = STATE.lang === "zh-TW";
   const bs = cur.blueScore != null ? Number(cur.blueScore) : 0;
   const rs = cur.redScore != null ? Number(cur.redScore) : 0;
-  if (bs === 0 && rs === 0 && !confirm(isZh ? "雙方比分皆為 0 : 0，確定要完賽嗎？" : "Scores are 0 : 0, finish this game?")) return;
+  // 完賽後大螢幕就不能再記分，所以每次都先顯示比數確認
+  if (!confirm(isZh ? `目前比分 ${bs} : ${rs}，確定要完賽嗎？` : `Score ${bs} : ${rs}. Finish this game?`)) return;
   const idx = tObj.matches.findIndex(m => m.id === cur.id);
   if (idx === -1) return;
   const m = tObj.matches[idx];
