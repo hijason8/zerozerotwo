@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-67";
+} from "./utils.js?v=20261212-68";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-67";
+} from "./scheduler.js?v=20261212-68";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-67";
+} from "./globals.js?v=20261212-68";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2285,9 +2285,18 @@ function tvParityServer(m, t) { return tvSize(m, t) < 2 ? 0 : (tvScoreOf(m, t) %
 // 乒乓（單打）：每發 2 球換發；打到 10 比 10 之後（總分 20 起）每球換發。誰發球只看第一個發球的隊與總分，所以「上一步」不會亂
 function tvTtServer(m) {
   const first = m.sf === "red" ? "red" : "blue";
+  const per = tvTtGoal(m) >= 21 ? 5 : 2;            // 每人連發幾球：11、15 分制 2 球；21 分制 5 球
+  const dt = 2 * (tvTtGoal(m) - 1);                  // 雙方都到（目標−1）分之後每球換發
   const total = tvScoreOf(m, "blue") + tvScoreOf(m, "red");
-  const idx = total >= 20 ? total % 2 : Math.floor(total / 2) % 2;
+  const idx = total >= dt ? (Math.floor(dt / per) + (total - dt)) % 2 : Math.floor(total / per) % 2;
   return idx === 0 ? first : tvOther(first);
+}
+const tvTtGoal = m => ([11, 15, 21].includes(Number(m.tg)) ? Number(m.tg) : 11);
+// 每局幾分：沿用前面最近一個乒乓局的選擇，沒選過就是 11
+function tvDefaultTg(cur, ms) {
+  const i = ms.findIndex(m => m.id === cur.id);
+  for (let k = i - 1; k >= 0; k--) if (ms[k] && ms[k].sm === "tt" && [11, 15, 21].includes(Number(ms[k].tg))) return Number(ms[k].tg);
+  return 11;
 }
 
 // 沿用上一局的記法；前面都沒選過就是直接填入
@@ -2336,7 +2345,7 @@ function tvCommit(mutate, pushHist) {
   const base = `tournaments/${tObj.id}/matches/${idx}`;
   update(ref(STATE.db), {
     [`${base}/blueScore`]: tvScoreOf(m, "blue"), [`${base}/redScore`]: tvScoreOf(m, "red"),
-    [`${base}/sm`]: nz(m.sm), [`${base}/sw`]: nz(m.sw), [`${base}/sf`]: nz(m.sf), [`${base}/sv`]: nz(m.sv), [`${base}/sn`]: nz(m.sn), [`${base}/si`]: nz(m.si),
+    [`${base}/sm`]: nz(m.sm), [`${base}/sw`]: nz(m.sw), [`${base}/sf`]: nz(m.sf), [`${base}/tg`]: nz(m.tg), [`${base}/sv`]: nz(m.sv), [`${base}/sn`]: nz(m.sn), [`${base}/si`]: nz(m.si),
     [`${base}/rb`]: nz(m.rb), [`${base}/rr`]: nz(m.rr), [`${base}/sc`]: m.sc,
     [`${base}/hist`]: Array.isArray(m.hist) && m.hist.length ? m.hist : null
   }).catch(e => {
@@ -2353,9 +2362,18 @@ function tvPickMode(mode) {
 window.tvPickMode = tvPickMode;
 
 // 落地得分的下拉選項：得分後同隊要不要換位（只在開打前能改）
-let tvSwOpen = false; // 下拉有沒有展開（只是畫面狀態，不存資料庫）
+let tvSwOpen = false, tvTgOpen = false; // 下拉有沒有展開（只是畫面狀態，不存資料庫）
 function tvToggleSw() { tvSwOpen = !tvSwOpen; renderTvScreen(); }
 window.tvToggleSw = tvToggleSw;
+function tvToggleTg() { tvTgOpen = !tvTgOpen; renderTvScreen(); }
+window.tvToggleTg = tvToggleTg;
+function tvPickGoal(v) {
+  tvTgOpen = false;
+  const { cur } = tvCurrentMatch();
+  if (!cur || cur.completed || tvLive(cur)) return;
+  tvCommit(m => { m.tg = [11, 15, 21].includes(Number(v)) ? Number(v) : 11; }, false);
+}
+window.tvPickGoal = tvPickGoal;
 function tvPickSwap(v) {
   tvSwOpen = false;
   const { cur } = tvCurrentMatch();
@@ -2372,7 +2390,7 @@ function tvStart(team) {
   if (mode === "manual") return;
   tvCommit(m => {
     m.sm = mode; m.sv = team;
-    if (mode === "tt") m.sf = team; // 乒乓：第一個發球的隊，之後誰發球由總分算出來
+    if (mode === "tt") { m.sf = team; m.tg = m.tg != null && [11, 15, 21].includes(Number(m.tg)) ? Number(m.tg) : tvDefaultTg(cur, ms); } // 乒乓：第一個發球的隊與每局幾分，之後誰發球由總分算出來
     if (mode === "rally") m.sw = m.sw != null ? (Number(m.sw) === 1 ? 1 : 0) : tvDefaultSw(cur, ms);
     m.sn = mode === "sideout" && tvSize(m, team) === 2 ? 2 : 0;
     m.si = tvSize(m, team) === 2 ? tvRc(m, team) : 0;
@@ -2466,21 +2484,26 @@ function tvHoldStart() {
 }
 function tvHoldEnd() { clearTimeout(tvHoldTimer); }
 window.tvHoldStart = tvHoldStart; window.tvHoldEnd = tvHoldEnd;
-function tvModeBarHTML(mode, isZh, sw) {
+function tvModeBarHTML(mode, isZh, sw, tg) {
   const items = tvTtOn || mode === "tt"
     ? [["manual", isZh ? "手動" : "Manual"], ["tt", isZh ? "乒乓" : "Table tennis"]]
     : [["manual", isZh ? "手動" : "Manual"], ["rally", isZh ? "落地得分" : "Rally"], ["sideout", isZh ? "發球得分" : "Side-out"]];
-  return `<div class="tv-modes">${items.map(([k, t]) => `<button type="button" class="tv-mbtn${k === mode ? " on" : ""}" onclick="tvPickMode('${k}')">${t}</button>`).join("")}</div>${mode === "rally" ? tvSwapOptHTML(sw, isZh) : ""}`;
+  return `<div class="tv-modes">${items.map(([k, t]) => `<button type="button" class="tv-mbtn${k === mode ? " on" : ""}" onclick="tvPickMode('${k}')">${t}</button>`).join("")}</div>${mode === "rally" ? tvSwapOptHTML(sw, isZh) : mode === "tt" ? tvGoalOptHTML(tg, isZh) : ""}`;
 }
 
 // 落地得分的下拉：平常只有一行（得分後同隊換位：不換 ▾），點開後兩個選項，選中的用黃框，點選後收起
-function tvSwapOptHTML(sw, isZh) {
-  const lab = isZh ? "得分後同隊換位" : "Swap after point";
-  const opts = [[0, isZh ? "不換" : "No"], [1, isZh ? "要換" : "Yes"]];
-  const cur = opts[sw ? 1 : 0][1];
-  const head = `<button type="button" class="tv-optbtn" onclick="tvToggleSw()"><span>${lab}</span><b>${cur}</b><i data-lucide="${tvSwOpen ? "chevron-up" : "chevron-down"}" class="w-4 h-4"></i></button>`;
-  const list = tvSwOpen ? `<div class="tv-modes tv-optlist">${opts.map(([v, t]) => `<button type="button" class="tv-mbtn${(sw ? 1 : 0) === v ? " on" : ""}" onclick="tvPickSwap(${v})">${t}</button>`).join("")}</div>` : "";
+// 下拉：平常一行「標題：目前選項 ▾」，點開後是黃框選項按鈕，點選後收起
+function tvOptHTML(lab, opts, sel, open, toggleFn, pickFn) {
+  const cur = (opts.find(([v]) => v === sel) || opts[0])[1];
+  const head = `<button type="button" class="tv-optbtn" onclick="${toggleFn}()"><span>${lab}</span><b>${cur}</b><i data-lucide="${open ? "chevron-up" : "chevron-down"}" class="w-4 h-4"></i></button>`;
+  const list = open ? `<div class="tv-modes tv-optlist">${opts.map(([v, t]) => `<button type="button" class="tv-mbtn${sel === v ? " on" : ""}" onclick="${pickFn}(${v})">${t}</button>`).join("")}</div>` : "";
   return `<div class="tv-opt">${head}</div>${list}`;
+}
+function tvSwapOptHTML(sw, isZh) {
+  return tvOptHTML(isZh ? "得分後同隊換位" : "Swap after point", [[0, isZh ? "不換" : "No"], [1, isZh ? "要換" : "Yes"]], sw ? 1 : 0, tvSwOpen, "tvToggleSw", "tvPickSwap");
+}
+function tvGoalOptHTML(tg, isZh) {
+  return tvOptHTML(isZh ? "每局幾分" : "Game to", [[11, "11"], [15, "15"], [21, "21"]], tg, tvTgOpen, "tvToggleTg", "tvPickGoal");
 }
 
 // 一隊的選手：兩人照球場站位排（各隊自己的左／右半場），發球的人名字前有綠點，兩人中間是互換圖示
@@ -2570,8 +2593,8 @@ function tvAnnounce() {
   // 乒乓：分數、（換發時）「換發球」，最後念發球的人的名字
   const nm = tt ? String(tvNames(cur, t)[Number(cur.si) || 0] || "") : "";
   const txt = tt
-    ? (isZh ? `${tvZhNum(a)}比${tvZhNum(b)}${changed ? "，換發球" : ""}${nm ? `，${nm}發球` : ""}`
-      : `${a} to ${b}${changed ? ", change of serve" : ""}${nm ? `, ${nm} serving` : ""}`)
+    ? (isZh ? `${tvZhNum(a)}比${tvZhNum(b)}${changed ? "，交換" : ""}${nm ? `，${nm}發球` : ""}`
+      : `${a} to ${b}${changed ? ", switch" : ""}${nm ? `, ${nm} serving` : ""}`)
     : (isZh ? `${changed ? "換邊發球，" : ""}${tvZhNum(a)}比${tvZhNum(b)}${tail}`
       : `${changed ? "Side out. " : ""}${a} to ${b}${tail}`);
   tvSpeak(txt);
@@ -2639,7 +2662,7 @@ function renderTvScreen() {
   if (!started && tvTtOn && mode !== "tt") mode = "manual"; // 乒乓按鈕出現時，沿用來的落地／發球得分不顯示，先當手動
   const isV2 = (started || pregame) && mode !== "manual";
   const portrait = !!(window.matchMedia && window.matchMedia("(orientation: portrait)").matches);
-  const modeBar = pregame ? tvModeBarHTML(mode, isZh, cur.sw != null ? Number(cur.sw) === 1 : tvDefaultSw(cur, ms) === 1) : "";
+  const modeBar = pregame ? tvModeBarHTML(mode, isZh, cur.sw != null ? Number(cur.sw) === 1 : tvDefaultSw(cur, ms) === 1, [11, 15, 21].includes(Number(cur.tg)) ? Number(cur.tg) : tvDefaultTg(cur, ms)) : "";
 
   const nxt = ms.find(m => !m.completed && m.id !== cur.id);
   const joinNames = team => (team || []).filter(Boolean).join(" & ");
