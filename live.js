@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-48";
+} from "./utils.js?v=20261212-49";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-48";
+} from "./scheduler.js?v=20261212-49";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-48";
+} from "./globals.js?v=20261212-49";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2259,7 +2259,7 @@ window.tvFlip = tvFlip;
 // ==================== 大螢幕：落地得分／發球得分（輔助記分） ====================
 // 只在大螢幕裡用，是「記憶輔助」：幫忙記得誰有球權、輪到誰發、現在幾比幾。App 本身的記分格子不變。
 // 每一局開打前（0 比 0、還沒按先發球）可選三種記法，選擇存在這一局的 sm：
-//   manual 直接填入（預設，沿用上一局的選擇）＝原本的 −1／+1；rally 落地得分；sideout 發球得分
+//   manual 手動（預設，沿用上一局的選擇）＝原本的 −1／+1；rally 落地得分；sideout 發球得分
 // 進行中的狀態都存在這一局裡，所以重新整理或換一支手機看都接得上：
 //   sv 有球權的隊（blue／red）、sn 第幾發球員（只有發球得分的雙打用，1 或 2）、si 目前發球的人（隊內第幾位）、
 //   rb／rr 藍／紅隊「右半場」的人（隊內第幾位，預設第 2 位），hist 最近 10 步的紀錄（撤銷用，每步一串文字）
@@ -2387,7 +2387,7 @@ window.tvSwapPlayers = tvSwapPlayers;
 
 // 開打前的三個記法按鈕
 function tvModeBarHTML(mode, isZh) {
-  const items = [["manual", isZh ? "直接填入" : "Manual"], ["rally", isZh ? "落地得分" : "Rally"], ["sideout", isZh ? "發球得分" : "Side-out"]];
+  const items = [["manual", isZh ? "手動" : "Manual"], ["rally", isZh ? "落地得分" : "Rally scoring"], ["sideout", isZh ? "發球得分" : "Side-out scoring"]];
   return `<div class="tv-modes">${items.map(([k, t]) => `<button type="button" class="tv-mbtn${k === mode ? " on" : ""}" onclick="tvPickMode('${k}')">${t}</button>`).join("")}</div>`;
 }
 
@@ -2417,7 +2417,7 @@ function tvV2BoardHTML(cur, mode, started, isZh, portrait) {
       let fn, txt;
       if (mode === "sideout" && !serving) {
         fn = "tvFault()";
-        txt = tvSize(cur, cur.sv) === 2 && Number(cur.sn) === 1 ? (isZh ? "換第二發球員" : "2nd server") : (isZh ? `換${label(team)}發球` : `${label(team)} serves`);
+        txt = tvSize(cur, cur.sv) === 2 && Number(cur.sn) === 1 ? (isZh ? "換第二發球員" : "Second server") : (isZh ? `換${label(team)}發球` : "Side out");
       } else {
         fn = `tvScore('${team}')`;
         txt = isZh ? `${label(team)}得分 +1` : `${label(team)} +1`;
