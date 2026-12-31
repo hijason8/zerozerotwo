@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-53";
+} from "./utils.js?v=20261212-54";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-53";
+} from "./scheduler.js?v=20261212-54";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-53";
+} from "./globals.js?v=20261212-54";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2374,6 +2374,14 @@ function tvFault() {
 }
 window.tvFault = tvFault;
 
+// 「失分」：有球權的隊輸了這一球。落地得分＝對方加一分並拿到球權；發球得分＝換第二發球員或換邊（由報分與綠點呈現）
+function tvLose() {
+  const { cur } = tvCurrentMatch();
+  if (!cur || !cur.sv) return;
+  if (cur.sm === "rally") tvScore(tvOther(cur.sv)); else tvFault();
+}
+window.tvLose = tvLose;
+
 // 撤銷：退回最近一步（兩隊的撤銷都是同一件事）。退到開局前，三個記法按鈕與先發球按鈕會回來
 function tvUndo() {
   const { cur } = tvCurrentMatch();
@@ -2399,8 +2407,9 @@ function tvModeBarHTML(mode, isZh) {
 // 一隊的選手：兩人照球場站位排（各隊自己的左／右半場），發球的人名字前有綠點，兩人中間是互換圖示
 function tvPlayersHTML(cur, team, boardIdx, portrait, started) {
   const names = tvNames(cur, team);
-  const dot = i => (started && cur.sv === team && Number(cur.si) === i ? `<i class="tv-dot"></i>` : "");
-  const pn = i => `<span class="tv-pn">${dot(i)}${escapeHTML(names[i] || "")}</span>`;
+  // 綠點的位置每個名字前面都留著，只有發球的人亮起來：換發球員時只有綠點在動，文字不會跟著跳
+  const dot = i => `<i class="tv-dot${started && cur.sv === team && Number(cur.si) === i ? "" : " off"}"></i>`;
+  const pn = i => `<span class="tv-pn">${dot(i)}<span class="tv-pt">${escapeHTML(names[i] || "")}</span></span>`;
   if (names.length < 2) return `<div class="tv-pls">${pn(0)}</div>`;
   const rc = tvRc(cur, team);
   const rightFirst = portrait ? boardIdx === 0 : boardIdx === 1; // 直放：上面那隊面向下，右手邊在螢幕左；橫放：左邊那隊面向右，右手邊在下
@@ -2414,20 +2423,14 @@ function tvV2BoardHTML(cur, mode, started, isZh, portrait) {
   const order = cur.flipped === true ? ["red", "blue"] : ["blue", "red"];
   const label = t => (isZh ? (t === "blue" ? "藍隊" : "紅隊") : (t === "blue" ? "Blue" : "Red"));
   const sideHTML = (team, bi) => {
+    // 進行中：按鈕只在有球權的那一隊（得分／失分）；另一隊留空位，避免畫面跳動。「上一步」在右上角
     let acts;
     if (!started) {
       acts = `<button type="button" class="tv-abtn main" onclick="tvStart('${team}')">${isZh ? `${label(team)}先發球` : `${label(team)} serves first`}</button>`;
+    } else if (cur.sv === team) {
+      acts = `<button type="button" class="tv-abtn main" onclick="tvScore('${team}')">${isZh ? "得分" : "Score"}</button><button type="button" class="tv-abtn" onclick="tvLose()">${isZh ? "失分" : "Lose"}</button>`;
     } else {
-      const serving = cur.sv === team;
-      let fn, txt;
-      if (mode === "sideout" && !serving) {
-        fn = "tvFault()";
-        txt = isZh ? `${label(team)}贏球` : `${label(team)} wins rally`; // 發球得分：接發方贏球不加分，後果（換第二發球員或換邊）交給報分與綠點呈現
-      } else {
-        fn = `tvScore('${team}')`;
-        txt = isZh ? `${label(team)}得分 +1` : `${label(team)} +1`;
-      }
-      acts = `<button type="button" class="tv-abtn main" onclick="${fn}">${txt}</button><button type="button" class="tv-abtn undo" onclick="tvUndo()">${isZh ? "撤銷" : "Undo"}</button>`;
+      acts = `<button type="button" class="tv-abtn main" tabindex="-1" aria-hidden="true" style="visibility:hidden">&nbsp;</button>`;
     }
     return `<div class="tv-side ${team}${bi === 1 ? " second" : ""}">
       ${tvPlayersHTML(cur, team, bi, portrait, started)}
@@ -2513,7 +2516,7 @@ function renderTvScreen() {
       <div class="tv-top">
         <span class="tv-title">${escapeHTML(tData.name || "")}</span>
         <span class="tv-game">${isZh ? `第 ${Number(cur.id)} 局` : `Game ${Number(cur.id)}`}${cur.completed ? `<em>${isZh ? "本局結束" : "Final"}</em>` : ""}</span>
-        ${tvButtonsHTML(curIdx, ms.length, true, canScore)}
+        ${tvButtonsHTML(curIdx, ms.length, true, canScore, isV2 && started)}
       </div>
       ${modeBar}
       ${isV2 ? tvV2BoardHTML(cur, mode, started, isZh, portrait) : `<div class="tv-board">${cur.flipped === true ? redHTML + blueHTML : blueHTML + redHTML}</div>`}
@@ -2523,10 +2526,12 @@ function renderTvScreen() {
   lucide.createIcons({ root });
 }
 
-function tvButtonsHTML(curIdx, total, showNav, canScore) {
+function tvButtonsHTML(curIdx, total, showNav, canScore, showUndo) {
+  const undo = showUndo ? `
+    <button type="button" onclick="tvUndo()" class="tv-btn" title="${STATE.lang === "zh-TW" ? "上一步" : "Undo"}" aria-label="${STATE.lang === "zh-TW" ? "上一步" : "Undo"}"><i data-lucide="undo-2" class="w-5 h-5"></i></button>` : "";
   const swap = canScore ? `
     <button type="button" onclick="tvFlip()" class="tv-btn" title="${STATE.lang === "zh-TW" ? "左右互調" : "Swap sides"}"><i data-lucide="arrow-left-right" class="w-5 h-5"></i></button>` : "";
-  return `<span class="tv-btns">${swap}
+  return `<span class="tv-btns">${undo}${swap}
     <button type="button" onclick="toggleTvFullscreen()" class="tv-btn" title="Fullscreen"><i data-lucide="maximize" class="w-5 h-5"></i></button>
     <button type="button" onclick="closeTvScreen()" class="tv-btn" title="Close"><i data-lucide="x" class="w-5 h-5"></i></button>
   </span>`;
