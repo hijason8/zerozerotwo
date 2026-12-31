@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-60";
+} from "./utils.js?v=20261212-61";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-60";
+} from "./scheduler.js?v=20261212-61";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-60";
+} from "./globals.js?v=20261212-61";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2361,6 +2361,8 @@ function tvStart(team) {
     m.sn = mode === "sideout" && tvSize(m, team) === 2 ? 2 : 0;
     m.si = tvSize(m, team) === 2 ? tvRc(m, team) : 0;
   }, true);
+  tvLastSv = team;
+  tvAnnounce();
 }
 window.tvStart = tvStart;
 
@@ -2380,6 +2382,7 @@ function tvScore(team) {
       m.sv = team; m.sn = 0; m.si = tvParityServer(m, team);
     }
   }, true);
+  tvAnnounce();
 }
 window.tvScore = tvScore;
 
@@ -2392,6 +2395,7 @@ function tvFault() {
     const o = tvOther(t);
     m.sv = o; m.sn = tvSize(m, o) === 2 ? 1 : 0; m.si = tvSize(m, o) === 2 ? tvRc(m, o) : 0; // 換發後第一球一律右半場的人發
   }, true);
+  tvAnnounce();
 }
 window.tvFault = tvFault;
 
@@ -2410,6 +2414,8 @@ function tvUndo() {
   const h = cur.hist.slice();
   const last = h.pop();
   tvCommit(m => { tvRestore(m, last); m.hist = h; }, false);
+  tvLastSv = null; // 退一步後不判斷「換發」，避免亂報
+  tvAnnounce();
 }
 window.tvUndo = tvUndo;
 
@@ -2481,6 +2487,51 @@ function tvCallText(cur, mode) {
   return s;
 }
 
+// ===== 語音播報（瀏覽器內建的語音合成，不連網、不花錢）=====
+// 開關存在這支手機（localStorage pb_tv_voice）；預設關閉。iPhone 規定要先點一下才能出聲，所以第一次打開時順便念一句試音
+let tvLastSv = null; // 上一次播報時有球權的隊，用來判斷發球得分有沒有「換發」
+const tvVoiceOn = () => { try { return localStorage.getItem("pb_tv_voice") === "1"; } catch (e) { return false; } };
+function tvSpeak(text) {
+  try {
+    const ss = window.speechSynthesis;
+    if (!ss) return;
+    ss.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = STATE.lang === "zh-TW" ? "zh-TW" : "en-US";
+    ss.speak(u);
+  } catch (e) { /* 這支瀏覽器不支援就算了 */ }
+}
+const TV_ZH_DIG = ["零", "一", "二", "三", "四", "五", "六", "七", "八", "九"];
+function tvZhNum(n) {
+  n = Math.max(0, Math.min(99, Number(n) || 0));
+  if (n < 10) return TV_ZH_DIG[n];
+  const t = Math.floor(n / 10), o = n % 10;
+  return (t === 1 ? "" : TV_ZH_DIG[t]) + "十" + (o ? TV_ZH_DIG[o] : "");
+}
+// 念：發球方分數比接發方分數；發球得分的雙打加第幾發球員，換發時前面加「換發」。落地得分只念兩個數字
+function tvAnnounce() {
+  if (!tvVoiceOn()) return;
+  const { cur } = tvCurrentMatch();
+  if (!cur || !cur.sv || !tvLive(cur) || (cur.sm !== "rally" && cur.sm !== "sideout")) return;
+  const isZh = STATE.lang === "zh-TW";
+  const t = cur.sv, a = tvScoreOf(cur, t), b = tvScoreOf(cur, tvOther(t));
+  const withSn = cur.sm === "sideout" && tvSize(cur, t) === 2 && Number(cur.sn);
+  const changed = cur.sm === "sideout" && tvLastSv && tvLastSv !== t;
+  tvLastSv = t;
+  let txt;
+  if (isZh) txt = `${changed ? "換發，" : ""}${tvZhNum(a)}比${tvZhNum(b)}${withSn ? `，第${tvZhNum(cur.sn)}發球員` : ""}`;
+  else txt = `${changed ? "Side out. " : ""}${a} to ${b}${withSn ? `, server ${cur.sn}` : ""}`;
+  tvSpeak(txt);
+}
+function tvToggleVoice() {
+  const on = !tvVoiceOn();
+  try { localStorage.setItem("pb_tv_voice", on ? "1" : "0"); } catch (e) {}
+  if (on) tvSpeak(STATE.lang === "zh-TW" ? "播報已開啟" : "Voice on");
+  else { try { window.speechSynthesis && window.speechSynthesis.cancel(); } catch (e) {} }
+  renderTvScreen();
+}
+window.tvToggleVoice = tvToggleVoice;
+
 function renderTvScreen() {
   const root = document.getElementById("tv-screen");
   const tData = STATE.tournamentData;
@@ -2549,7 +2600,7 @@ function renderTvScreen() {
       <div class="tv-top">
         <span class="tv-title">${escapeHTML(tData.name || "")}</span>
         <span class="tv-game">${isZh ? `第 ${Number(cur.id)} 局` : `Game ${Number(cur.id)}`}${cur.completed ? `<em>${isZh ? "本局結束" : "Final"}</em>` : ""}</span>
-        ${tvButtonsHTML(curIdx, ms.length, true, canScore, isV2 && started)}
+        ${tvButtonsHTML(curIdx, ms.length, true, canScore, isV2 && started, isV2)}
       </div>
       ${modeBar}
       ${isV2 ? tvV2BoardHTML(cur, mode, started, isZh, portrait) : `<div class="tv-board">${cur.flipped === true ? redHTML + blueHTML : blueHTML + redHTML}</div>`}
@@ -2559,12 +2610,15 @@ function renderTvScreen() {
   lucide.createIcons({ root });
 }
 
-function tvButtonsHTML(curIdx, total, showNav, canScore, showUndo) {
+function tvButtonsHTML(curIdx, total, showNav, canScore, showUndo, showVoice) {
   const undo = showUndo ? `
     <button type="button" onclick="tvUndo()" class="tv-btn" title="${STATE.lang === "zh-TW" ? "上一步" : "Undo"}" aria-label="${STATE.lang === "zh-TW" ? "上一步" : "Undo"}"><i data-lucide="undo-2" class="w-5 h-5"></i></button>` : "";
   const swap = canScore ? `
     <button type="button" onclick="tvFlip()" class="tv-btn" title="${STATE.lang === "zh-TW" ? "左右互調" : "Swap sides"}"><i data-lucide="arrow-left-right" class="w-5 h-5"></i></button>` : "";
-  return `<span class="tv-btns">${undo}${swap}
+  const von = tvVoiceOn();
+  const voice = showVoice ? `
+    <button type="button" onclick="tvToggleVoice()" class="tv-btn" title="${STATE.lang === "zh-TW" ? (von ? "關閉播報" : "開啟播報") : "Voice"}" aria-label="voice"><i data-lucide="${von ? "volume-2" : "volume-x"}" class="w-5 h-5"></i></button>` : "";
+  return `<span class="tv-btns">${voice}${undo}${swap}
     <button type="button" onclick="toggleTvFullscreen()" class="tv-btn" title="Fullscreen"><i data-lucide="maximize" class="w-5 h-5"></i></button>
     <button type="button" onclick="closeTvScreen()" class="tv-btn" title="Close"><i data-lucide="x" class="w-5 h-5"></i></button>
   </span>`;
