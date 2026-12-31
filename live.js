@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-62";
+} from "./utils.js?v=20261212-63";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-62";
+} from "./scheduler.js?v=20261212-63";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-62";
+} from "./globals.js?v=20261212-63";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2096,11 +2096,15 @@ async function syncLiveScore(matchId, side, change) {
   if (next === cur && m[field] != null) return;
   // 本機先更新，畫面不用等網路。只動被按的那一邊，另一邊留給另一支手機自己寫，才不會互相蓋掉
   m[field] = next;
+  // 在主頁面手動改分數：大螢幕輔助記分的狀態作廢（清掉 sc），0 比 0 時才會重新出現三個記法按鈕
+  const staleTv = !!m.sv || m.sc != null;
+  if (staleTv) m.sc = null;
   saveToLocalTournaments(tObj);
   if (!STATE.db) return;
   try {
     const path = `tournaments/${tObj.id}/matches/${idx}/${field}`;
     const updates = { [path]: change.delta != null ? increment(change.delta) : next };
+    if (staleTv) updates[`tournaments/${tObj.id}/matches/${idx}/sc`] = null;
     await update(ref(STATE.db), updates);
   } catch (e) {
     console.error("Live score sync error:", e);
@@ -2270,7 +2274,7 @@ const tvSize = (m, t) => (tvNames(m, t).length >= 2 ? 2 : 1);
 const tvScoreOf = (m, t) => Number(t === "blue" ? m.blueScore : m.redScore) || 0;
 // 這一局的輔助記分狀態還有效嗎？大螢幕每次動作都記下當時比分（sc）；如果之後有人在主頁面手動改了比分，
 // 兩邊對不上，就視為狀態過期：改回 0 比 0 → 當成新的一局（重新顯示選記法與先發球）；改成別的分數 → 退回手動，避免誤報發球
-const tvLive = m => !!m.sv && (m.sc == null || m.sc === `${tvScoreOf(m, "blue")},${tvScoreOf(m, "red")}`);
+const tvLive = m => !!m.sv && m.sc != null && m.sc === `${tvScoreOf(m, "blue")},${tvScoreOf(m, "red")}`;
 function tvRc(m, t) { const v = t === "blue" ? m.rb : m.rr; return v === 0 || v === 1 ? v : 1; }
 // 比分是雙數，發球的人站右半場；單數站左半場
 function tvParityServer(m, t) { return tvSize(m, t) < 2 ? 0 : (tvScoreOf(m, t) % 2 === 0 ? tvRc(m, t) : 1 - tvRc(m, t)); }
@@ -2508,8 +2512,9 @@ function tvZhNum(n) {
   const t = Math.floor(n / 10), o = n % 10;
   return (t === 1 ? "" : TV_ZH_DIG[t]) + "十" + (o ? TV_ZH_DIG[o] : "");
 }
-// 念：發球方分數比接發方分數。發球得分的雙打加「一發／二發」，換發球隊時前面加「換邊發球」；
-// 落地得分加「左側發／右側發」（發球的人站哪一半場；單打看分數單雙）
+// 念：發球方分數比接發方分數。發球得分的雙打加「一號發球／二號發球」，落地得分加「左邊發球／右邊發球」
+// （發球的人站哪一半場；單打看分數單雙），球權換隊時前面加「換邊發球」。
+// 不用「一發」「左側發」：語音會把「發」念成三聲、「側」念錯，都改成「發球」「邊」連著念才準
 function tvAnnounce() {
   if (!tvVoiceOn()) return;
   const { cur } = tvCurrentMatch();
@@ -2517,12 +2522,12 @@ function tvAnnounce() {
   const isZh = STATE.lang === "zh-TW";
   const t = cur.sv, a = tvScoreOf(cur, t), b = tvScoreOf(cur, tvOther(t));
   const withSn = cur.sm === "sideout" && tvSize(cur, t) === 2 && Number(cur.sn);
-  const changed = cur.sm === "sideout" && tvLastSv && tvLastSv !== t;
+  const changed = !!tvLastSv && tvLastSv !== t; // 球權換隊（發球得分、落地得分都報）
   tvLastSv = t;
   let right = a % 2 === 0;
   if (tvSize(cur, t) === 2) right = Number(cur.si || 0) === tvRc(cur, t);
-  const tail = cur.sm === "rally" ? (isZh ? (right ? "，右側發" : "，左側發") : (right ? ", right side" : ", left side"))
-    : withSn ? (isZh ? `，${tvZhNum(cur.sn)}發` : `, server ${cur.sn}`) : "";
+  const tail = cur.sm === "rally" ? (isZh ? (right ? "，右邊發球" : "，左邊發球") : (right ? ", right side" : ", left side"))
+    : withSn ? (isZh ? `，${tvZhNum(cur.sn)}號發球` : `, server ${cur.sn}`) : "";
   const txt = isZh ? `${changed ? "換邊發球，" : ""}${tvZhNum(a)}比${tvZhNum(b)}${tail}`
     : `${changed ? "Side out. " : ""}${a} to ${b}${tail}`;
   tvSpeak(txt);
