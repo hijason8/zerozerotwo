@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-69";
+} from "./utils.js?v=20261212-70";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-69";
+} from "./scheduler.js?v=20261212-70";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-69";
+} from "./globals.js?v=20261212-70";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -49,8 +49,6 @@ async function loadLiveTournament(tId, pushHistory = true, keepAdmin = false) {
   STATE.currentTournamentId = tId;
   // 已經離開「從連結打開的那場」，之後進的賽事都不算從連結進來
   if (STATE.entryTournamentId && STATE.entryTournamentId !== tId) STATE.entryTournamentId = null;
-  // 每次進入賽事，參賽代碼一律從收合開始
-  rosterCodesOpen = false;
   // 剛進到賽事計分頁面，默認一律為閱覽模式，需要新增場次、補入選手、結束賽事等進階操作才手動點選「進階操作」（改分不需要，見 canScoreTournament）
   STATE.isViewerMode = true;
   if (!keepAdmin) {
@@ -691,7 +689,6 @@ function renderLiveUI(data) {
   if (headerActionsWrap) headerActionsWrap.classList.remove("hidden");
 
   // Render Matches Schedule
-  renderRosterCodes(data, hasAdmin);
   renderMatchesList(data.matches || [], hasAdmin, canScoreTournament(data));
 
   // Calculate & Render Leaderboard
@@ -2709,71 +2706,37 @@ function playerCodeAt(i) {
   return i < 26 ? L[i] : L[Math.floor(i / 26) - 1] + L[i % 26];
 }
 
-// 展開狀態只在這次瀏覽這場賽事時有效；每次進入賽事都從收合開始
-let rosterCodesOpen = false;
-
-// 只在開啟「進階操作」時顯示（平常人用不到，畫面比較乾淨）；關掉進階操作時一併收合，對戰卡片回到顯示名字
-function renderRosterCodes(data, hasAdmin) {
-  const panel = document.getElementById("roster-codes-panel");
-  const list = document.getElementById("roster-codes-list");
-  if (!panel || !list) return;
-  const players = (data && data.players) || [];
-  if (!players.length || !hasAdmin) {
-    panel.classList.add("hidden");
-    rosterCodesOpen = false;
-    applyRosterCodesOpen(false);
-    return;
+// 進階操作裡的「參賽代碼」按鈕：跳出視窗列出代碼與用代碼寫的對戰，附「複製」「關閉」（樣式同文字賽報）
+function openRosterCodes() {
+  const tData = STATE.tournamentData;
+  if (!tData) return;
+  const isZh = STATE.lang === "zh-TW";
+  const players = tData.players || [];
+  const codeOf = n => { const i = players.indexOf(n); return i < 0 ? n : playerCodeAt(i); };
+  const side = arr => (arr || []).filter(Boolean).map(codeOf).join("+");
+  const lines = [isZh ? `【參賽代碼】（${players.length}）` : `[PLAYER CODES] (${players.length})`];
+  players.forEach((n, i) => lines.push(`${playerCodeAt(i)}. ${n}`));
+  const ms = (tData.matches || []).filter(m => m);
+  if (ms.length) {
+    lines.push("", isZh ? "【對戰】" : "[GAMES]");
+    ms.forEach(m => {
+      const b = side(m.blue), r = side(m.red);
+      if (m.voided) lines.push(` #${m.id}  ${b}  vs  ${r}${isZh ? "（取消）" : " (voided)"}`);
+      else if (m.completed && m.blueScore != null && m.redScore != null) lines.push(` #${m.id}  ${b}  ${m.blueScore}:${m.redScore}  ${r}`);
+      else lines.push(` #${m.id}  ${b}  vs  ${r}`);
+    });
   }
-  panel.classList.remove("hidden");
-
-  const isZh = (STATE.lang === "zh-TW");
-  const title = document.getElementById("roster-codes-title");
-  if (title) title.textContent = isZh ? "參賽代碼" : "Player Codes";
-  const count = document.getElementById("roster-codes-count");
-  if (count) count.textContent = `(${players.length})`;
-
-  list.textContent = "";
-  players.forEach((name, i) => {
-    const li = document.createElement("li");
-    li.className = "truncate";
-    const code = document.createElement("span");
-    code.className = "font-bold text-emerald-600 dark:text-emerald-400";
-    code.textContent = `${playerCodeAt(i)}.`;
-    li.appendChild(code);
-    li.appendChild(document.createTextNode(` ${name}`));
-    list.appendChild(li);
-  });
-
-  applyRosterCodesOpen(rosterCodesOpen);
-  lucide.createIcons({ root: panel });
+  const text = lines.join("\n");
+  if (typeof window.openReportModal === "function") {
+    window.openReportModal({ title: isZh ? "參賽代碼" : "Player Codes", icon: "list-ordered", text, copyText: text, copiedMsg: isZh ? "代碼已複製！" : "Codes copied!" });
+  }
 }
+window.openRosterCodes = openRosterCodes;
 
-// 對戰卡片：展開參賽代碼時，整隊改顯示代號（例如 B+A），收合時顯示原本名字（見 styles.css）
+// 對戰卡片的隊名（第一位；第二位另外一行）。代碼改在「進階操作 > 參賽代碼」視窗看
 function nameOrTeamCodes(team) {
-  const names = (team || []).filter(Boolean);
-  const players = (STATE.tournamentData && STATE.tournamentData.players) || [];
-  const codes = names.map(n => {
-    const i = players.indexOf(n);
-    return i < 0 ? escapeHTML(n) : playerCodeAt(i);
-  });
-  return `<span class="codes-hide">${escapeHTML(names[0] || "")}</span>` +
-    `<span class="codes-show text-emerald-600 dark:text-emerald-400">${codes.join("+")}</span>`;
+  return escapeHTML(((team || []).filter(Boolean))[0] || "");
 }
-
-function applyRosterCodesOpen(open) {
-  const matches = document.getElementById("matches-container");
-  if (matches) matches.classList.toggle("show-player-codes", !!open);
-  const list = document.getElementById("roster-codes-list");
-  const chevron = document.getElementById("roster-codes-chevron");
-  if (list) list.classList.toggle("hidden", !open);
-  if (chevron) chevron.style.transform = open ? "rotate(180deg)" : "";
-}
-
-function toggleRosterCodes() {
-  rosterCodesOpen = !rosterCodesOpen;
-  applyRosterCodesOpen(rosterCodesOpen);
-}
-window.toggleRosterCodes = toggleRosterCodes;
 
 // 賽程列表一次只有一局進入記分（有 −1／+1、取消、完賽），其他局收成一行摘要，點一下才展開。
 // 預設全部不選；點某一局選取，點其他地方（見下方的全頁監聽）或完賽／取消後取消選取。
