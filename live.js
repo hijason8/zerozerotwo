@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-68";
+} from "./utils.js?v=20261212-69";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-68";
+} from "./scheduler.js?v=20261212-69";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-68";
+} from "./globals.js?v=20261212-69";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2593,8 +2593,8 @@ function tvAnnounce() {
   // 乒乓：分數、（換發時）「換發球」，最後念發球的人的名字
   const nm = tt ? String(tvNames(cur, t)[Number(cur.si) || 0] || "") : "";
   const txt = tt
-    ? (isZh ? `${tvZhNum(a)}比${tvZhNum(b)}${changed ? "，交換" : ""}${nm ? `，${nm}發球` : ""}`
-      : `${a} to ${b}${changed ? ", switch" : ""}${nm ? `, ${nm} serving` : ""}`)
+    ? (isZh ? `${changed ? "交換，" : ""}${tvZhNum(a)}比${tvZhNum(b)}${nm ? `，${nm}發球` : ""}`
+      : `${changed ? "Switch, " : ""}${a} to ${b}${nm ? `, ${nm} serving` : ""}`)
     : (isZh ? `${changed ? "換邊發球，" : ""}${tvZhNum(a)}比${tvZhNum(b)}${tail}`
       : `${changed ? "Side out. " : ""}${a} to ${b}${tail}`);
   tvSpeak(txt);
