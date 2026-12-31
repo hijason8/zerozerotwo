@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-78";
+} from "./utils.js?v=20261212-79";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-78";
+} from "./scheduler.js?v=20261212-79";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-78";
+} from "./globals.js?v=20261212-79";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2236,6 +2236,16 @@ async function tvFinish() {
 }
 window.tvFinish = tvFinish;
 
+// 完賽後勾勾變成的右箭頭：馬上跳到下一個還沒打完的局（不用等自動跳）
+function tvNext() {
+  const { ms, cur } = tvCurrentMatch();
+  const nxt = ms.find(m => !m.completed && (!cur || m.id !== cur.id));
+  if (!nxt) return;
+  _tv.pinId = nxt.id; _tv.doneId = null;
+  renderTvScreen();
+}
+window.tvNext = tvNext;
+
 // 進大螢幕時盡量全螢幕（橫放、直放都能用，所以不再鎖定方向）
 function tvTryLandscape() {
   try {
@@ -2756,7 +2766,7 @@ function renderTvScreen() {
       <div class="tv-top">
         <span class="tv-title">${escapeHTML(tData.name || "")}</span>
         <span class="tv-game" onpointerdown="tvHoldStart()" onpointerup="tvHoldEnd()" onpointerleave="tvHoldEnd()" onpointercancel="tvHoldEnd()" oncontextmenu="return false">${isZh ? `第 ${Number(cur.id)} 局` : `Game ${Number(cur.id)}`}${cur.completed ? `<em>${isZh ? "本局結束" : "Final"}</em>` : ""}</span>
-        ${tvButtonsHTML(curIdx, ms.length, true, canScore, isV2 && started, isV2)}
+        ${tvButtonsHTML(curIdx, ms.length, true, canScore, isV2 && started, isV2, !!nxt)}
       </div>
       ${modeBar}
       ${isV2 ? tvV2BoardHTML(cur, mode, started, isZh, portrait) : `<div class="tv-board">${cur.flipped === true ? redHTML + blueHTML : blueHTML + redHTML}</div>`}
@@ -2766,7 +2776,7 @@ function renderTvScreen() {
   lucide.createIcons({ root });
 }
 
-function tvButtonsHTML(curIdx, total, showNav, canScore, showUndo, showVoice) {
+function tvButtonsHTML(curIdx, total, showNav, canScore, showUndo, showVoice, hasNext) {
   const undo = showUndo ? `
     <button type="button" onclick="tvUndo()" class="tv-btn" title="${STATE.lang === "zh-TW" ? "上一步" : "Undo"}" aria-label="${STATE.lang === "zh-TW" ? "上一步" : "Undo"}"><i data-lucide="undo-2" class="w-5 h-5"></i></button>` : "";
   const swap = canScore ? `
@@ -2775,7 +2785,7 @@ function tvButtonsHTML(curIdx, total, showNav, canScore, showUndo, showVoice) {
   const voice = showVoice ? `
     <button type="button" onclick="tvToggleVoice()" class="tv-btn" title="${STATE.lang === "zh-TW" ? (von ? "關閉播報" : "開啟播報") : "Voice"}" aria-label="voice"><i data-lucide="${von ? "volume-2" : "volume-x"}" class="w-5 h-5"></i></button>` : "";
   return `<span class="tv-btns">${voice}${undo}${swap}
-${canScore ? `<button type="button" onclick="tvFinish()" class="tv-btn" title="${STATE.lang === "zh-TW" ? "完賽" : "Finish"}" aria-label="${STATE.lang === "zh-TW" ? "完賽" : "Finish"}"><i data-lucide="check" class="w-5 h-5"></i></button>` : ""}
+${canScore ? `<button type="button" onclick="tvFinish()" class="tv-btn" title="${STATE.lang === "zh-TW" ? "完賽" : "Finish"}" aria-label="${STATE.lang === "zh-TW" ? "完賽" : "Finish"}"><i data-lucide="check" class="w-5 h-5"></i></button>` : hasNext ? `<button type="button" onclick="tvNext()" class="tv-btn" title="${STATE.lang === "zh-TW" ? "下一局" : "Next game"}" aria-label="${STATE.lang === "zh-TW" ? "下一局" : "Next game"}"><i data-lucide="arrow-right" class="w-5 h-5"></i></button>` : ""}
     <button type="button" onclick="closeTvScreen()" class="tv-btn" title="Close"><i data-lucide="x" class="w-5 h-5"></i></button>
   </span>`;
 }
