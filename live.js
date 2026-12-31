@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-57";
+} from "./utils.js?v=20261212-59";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-57";
+} from "./scheduler.js?v=20261212-59";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-57";
+} from "./globals.js?v=20261212-59";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2281,6 +2281,12 @@ function tvDefaultMode(cur, ms) {
   for (let k = i - 1; k >= 0; k--) if (ms[k] && ms[k].sm) return ms[k].sm;
   return "manual";
 }
+// 落地得分「得分後同隊換位」：沿用上一個落地得分那局的選擇，沒選過就是不換（0）
+function tvDefaultSw(cur, ms) {
+  const i = ms.findIndex(m => m.id === cur.id);
+  for (let k = i - 1; k >= 0; k--) if (ms[k] && ms[k].sm === "rally" && ms[k].sw != null) return Number(ms[k].sw) === 1 ? 1 : 0;
+  return 0;
+}
 const tvSnap = m => [tvScoreOf(m, "blue"), tvScoreOf(m, "red"), m.sv || "-", Number(m.sn) || 0, Number(m.si) || 0, tvRc(m, "blue"), tvRc(m, "red")].join(",");
 function tvRestore(m, str) {
   const p = String(str).split(",");
@@ -2315,7 +2321,7 @@ function tvCommit(mutate, pushHist) {
   const base = `tournaments/${tObj.id}/matches/${idx}`;
   update(ref(STATE.db), {
     [`${base}/blueScore`]: tvScoreOf(m, "blue"), [`${base}/redScore`]: tvScoreOf(m, "red"),
-    [`${base}/sm`]: nz(m.sm), [`${base}/sv`]: nz(m.sv), [`${base}/sn`]: nz(m.sn), [`${base}/si`]: nz(m.si),
+    [`${base}/sm`]: nz(m.sm), [`${base}/sw`]: nz(m.sw), [`${base}/sv`]: nz(m.sv), [`${base}/sn`]: nz(m.sn), [`${base}/si`]: nz(m.si),
     [`${base}/rb`]: nz(m.rb), [`${base}/rr`]: nz(m.rr), [`${base}/sc`]: m.sc,
     [`${base}/hist`]: Array.isArray(m.hist) && m.hist.length ? m.hist : null
   }).catch(e => {
@@ -2331,6 +2337,14 @@ function tvPickMode(mode) {
 }
 window.tvPickMode = tvPickMode;
 
+// 落地得分的下拉選項：得分後同隊要不要換位（只在開打前能改）
+function tvPickSwap(v) {
+  const { cur } = tvCurrentMatch();
+  if (!cur || cur.completed || tvLive(cur)) return;
+  tvCommit(m => { m.sw = Number(v) === 1 ? 1 : 0; }, false);
+}
+window.tvPickSwap = tvPickSwap;
+
 // 按「某隊先發球」：正式開打。發球得分的雙打，開局那一發算第 2 發球員（報 0-0-2）
 function tvStart(team) {
   const { ms, cur } = tvCurrentMatch();
@@ -2339,6 +2353,7 @@ function tvStart(team) {
   if (mode === "manual") return;
   tvCommit(m => {
     m.sm = mode; m.sv = team;
+    if (mode === "rally") m.sw = m.sw != null ? (Number(m.sw) === 1 ? 1 : 0) : tvDefaultSw(cur, ms);
     m.sn = mode === "sideout" && tvSize(m, team) === 2 ? 2 : 0;
     m.si = tvSize(m, team) === 2 ? tvRc(m, team) : 0;
   }, true);
@@ -2354,7 +2369,9 @@ function tvScore(team) {
     const k = team === "blue" ? "blueScore" : "redScore";
     m[k] = Math.min(99, tvScoreOf(m, team) + 1);
     if (serving) {
-      if (tvSize(m, team) === 2) { const rk = team === "blue" ? "rb" : "rr"; m[rk] = 1 - tvRc(m, team); }
+      // 發球得分一律換位；落地得分看選項：要換位＝兩人換邊、同一人繼續發；不換位＝沒人動，換成站在「單雙對應那一邊」的人發
+      if (tvSize(m, team) === 2 && (m.sm === "sideout" || Number(m.sw) === 1)) { const rk = team === "blue" ? "rb" : "rr"; m[rk] = 1 - tvRc(m, team); }
+      else if (tvSize(m, team) === 2) m.si = tvParityServer(m, team);
     } else {
       m.sv = team; m.sn = 0; m.si = tvParityServer(m, team);
     }
@@ -2369,7 +2386,7 @@ function tvFault() {
     const t = m.sv;
     if (tvSize(m, t) === 2 && Number(m.sn) === 1) { m.sn = 2; m.si = 1 - Number(m.si || 0); return; }
     const o = tvOther(t);
-    m.sv = o; m.sn = tvSize(m, o) === 2 ? 1 : 0; m.si = tvParityServer(m, o);
+    m.sv = o; m.sn = tvSize(m, o) === 2 ? 1 : 0; m.si = tvSize(m, o) === 2 ? tvRc(m, o) : 0; // 換發後第一球一律右半場的人發
   }, true);
 }
 window.tvFault = tvFault;
@@ -2399,9 +2416,9 @@ function tvSwapPlayers(team) {
 window.tvSwapPlayers = tvSwapPlayers;
 
 // 開打前的三個記法按鈕
-function tvModeBarHTML(mode, isZh) {
+function tvModeBarHTML(mode, isZh, sw) {
   const items = [["manual", isZh ? "手動" : "Manual"], ["rally", isZh ? "落地得分" : "Rally"], ["sideout", isZh ? "發球得分" : "Side-out"]];
-  return `<div class="tv-modes">${items.map(([k, t]) => `<button type="button" class="tv-mbtn${k === mode ? " on" : ""}" onclick="tvPickMode('${k}')">${t}</button>`).join("")}</div>`;
+  return `<div class="tv-modes">${items.map(([k, t]) => `<button type="button" class="tv-mbtn${k === mode ? " on" : ""}" onclick="tvPickMode('${k}')">${t}</button>`).join("")}</div>${mode === "rally" ? `<label class="tv-opt"><span>${isZh ? "得分後同隊換位" : "Swap after point"}</span><select onchange="tvPickSwap(this.value)"><option value="0"${sw ? "" : " selected"}>${isZh ? "不換" : "No"}</option><option value="1"${sw ? " selected" : ""}>${isZh ? "要換" : "Yes"}</option></select></label>` : ""}`;
 }
 
 // 一隊的選手：兩人照球場站位排（各隊自己的左／右半場），發球的人名字前有綠點，兩人中間是互換圖示
@@ -2503,7 +2520,7 @@ function renderTvScreen() {
   const mode = started ? (cur.sm || "rally") : (cur.sm || tvDefaultMode(cur, ms));
   const isV2 = (started || pregame) && mode !== "manual";
   const portrait = !!(window.matchMedia && window.matchMedia("(orientation: portrait)").matches);
-  const modeBar = pregame ? tvModeBarHTML(mode, isZh) : "";
+  const modeBar = pregame ? tvModeBarHTML(mode, isZh, cur.sw != null ? Number(cur.sw) === 1 : tvDefaultSw(cur, ms) === 1) : "";
 
   const nxt = ms.find(m => !m.completed && m.id !== cur.id);
   const joinNames = team => (team || []).filter(Boolean).join(" & ");
