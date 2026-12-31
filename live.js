@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-63";
+} from "./utils.js?v=20261212-64";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-63";
+} from "./scheduler.js?v=20261212-64";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-63";
+} from "./globals.js?v=20261212-64";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2156,6 +2156,7 @@ const TV_RESULT_MS = 8000;
 
 // 按「大螢幕」：電腦開新視窗（可拖到電視上）；手機（或視窗被擋住）直接在目前分頁切成大螢幕，再用手機投影
 function openTvScreen(matchId) {
+  tvTtOn = false;
   const tData = STATE.tournamentData;
   if (!tData) return;
   const url = `${window.location.origin}${window.location.pathname}?t=${encodeURIComponent(tData.id)}&screen=${encodeURIComponent(matchId)}`;
@@ -2193,6 +2194,8 @@ function startTvScreen(pinId) {
 }
 
 function closeTvScreen() {
+  tvTtOn = false;
+  tvHoldEnd();
   _tv.active = false;
   clearTimeout(_tv.timer);
   try { if (_tv.lock) _tv.lock.release(); } catch (e) { /* 忽略 */ }
@@ -2279,6 +2282,14 @@ function tvRc(m, t) { const v = t === "blue" ? m.rb : m.rr; return v === 0 || v 
 // 比分是雙數，發球的人站右半場；單數站左半場
 function tvParityServer(m, t) { return tvSize(m, t) < 2 ? 0 : (tvScoreOf(m, t) % 2 === 0 ? tvRc(m, t) : 1 - tvRc(m, t)); }
 
+// 乒乓（單打）：每發 2 球換發；打到 10 比 10 之後（總分 20 起）每球換發。誰發球只看第一個發球的隊與總分，所以「上一步」不會亂
+function tvTtServer(m) {
+  const first = m.sf === "red" ? "red" : "blue";
+  const total = tvScoreOf(m, "blue") + tvScoreOf(m, "red");
+  const idx = total >= 20 ? total % 2 : Math.floor(total / 2) % 2;
+  return idx === 0 ? first : tvOther(first);
+}
+
 // 沿用上一局的記法；前面都沒選過就是直接填入
 function tvDefaultMode(cur, ms) {
   const i = ms.findIndex(m => m.id === cur.id);
@@ -2325,7 +2336,7 @@ function tvCommit(mutate, pushHist) {
   const base = `tournaments/${tObj.id}/matches/${idx}`;
   update(ref(STATE.db), {
     [`${base}/blueScore`]: tvScoreOf(m, "blue"), [`${base}/redScore`]: tvScoreOf(m, "red"),
-    [`${base}/sm`]: nz(m.sm), [`${base}/sw`]: nz(m.sw), [`${base}/sv`]: nz(m.sv), [`${base}/sn`]: nz(m.sn), [`${base}/si`]: nz(m.si),
+    [`${base}/sm`]: nz(m.sm), [`${base}/sw`]: nz(m.sw), [`${base}/sf`]: nz(m.sf), [`${base}/sv`]: nz(m.sv), [`${base}/sn`]: nz(m.sn), [`${base}/si`]: nz(m.si),
     [`${base}/rb`]: nz(m.rb), [`${base}/rr`]: nz(m.rr), [`${base}/sc`]: m.sc,
     [`${base}/hist`]: Array.isArray(m.hist) && m.hist.length ? m.hist : null
   }).catch(e => {
@@ -2361,6 +2372,7 @@ function tvStart(team) {
   if (mode === "manual") return;
   tvCommit(m => {
     m.sm = mode; m.sv = team;
+    if (mode === "tt") m.sf = team; // 乒乓：第一個發球的隊，之後誰發球由總分算出來
     if (mode === "rally") m.sw = m.sw != null ? (Number(m.sw) === 1 ? 1 : 0) : tvDefaultSw(cur, ms);
     m.sn = mode === "sideout" && tvSize(m, team) === 2 ? 2 : 0;
     m.si = tvSize(m, team) === 2 ? tvRc(m, team) : 0;
@@ -2375,9 +2387,10 @@ function tvScore(team) {
   tvCommit(m => {
     if (!m.sv) return;
     const serving = m.sv === team;
-    if (!serving && m.sm !== "rally") return; // 發球得分：沒球權的隊不能直接加分
+    if (!serving && m.sm === "sideout") return; // 發球得分：沒球權的隊不能直接加分
     const k = team === "blue" ? "blueScore" : "redScore";
     m[k] = Math.min(99, tvScoreOf(m, team) + 1);
+    if (m.sm === "tt") { m.sv = tvTtServer(m); return; } // 乒乓：每分都算，不換位，發球權由總分算
     if (serving) {
       // 發球得分一律換位；落地得分看選項：要換位＝兩人換邊、同一人繼續發；不換位＝沒人動，換成站在「單雙對應那一邊」的人發
       if (tvSize(m, team) === 2 && (m.sm === "sideout" || Number(m.sw) === 1)) { const rk = team === "blue" ? "rb" : "rr"; m[rk] = 1 - tvRc(m, team); }
@@ -2407,7 +2420,7 @@ window.tvFault = tvFault;
 function tvLose() {
   const { cur } = tvCurrentMatch();
   if (!cur || !cur.sv) return;
-  if (cur.sm === "rally") tvScore(tvOther(cur.sv)); else tvFault();
+  if (cur.sm === "rally" || cur.sm === "tt") tvScore(tvOther(cur.sv)); else tvFault();
 }
 window.tvLose = tvLose;
 
@@ -2430,8 +2443,23 @@ function tvSwapPlayers(team) {
 window.tvSwapPlayers = tvSwapPlayers;
 
 // 開打前的三個記法按鈕
+// 隱藏的「乒乓」：長按左上角「第 N 局」10 秒才出現（再長按 10 秒收回），出現時蓋掉落地得分與發球得分兩個按鈕。
+// 沒真的選它就只存在這次畫面，離開再進來就沒了；選了乒乓的局會記在 sm，所以那一局（與沿用它的下一局）一直看得到
+let tvTtOn = false, tvHoldTimer = null;
+function tvHoldStart() {
+  clearTimeout(tvHoldTimer);
+  tvHoldTimer = setTimeout(() => {
+    tvTtOn = !tvTtOn;
+    try { if (navigator.vibrate) navigator.vibrate(60); } catch (e) { /* 忽略 */ }
+    renderTvScreen();
+  }, 10000);
+}
+function tvHoldEnd() { clearTimeout(tvHoldTimer); }
+window.tvHoldStart = tvHoldStart; window.tvHoldEnd = tvHoldEnd;
 function tvModeBarHTML(mode, isZh, sw) {
-  const items = [["manual", isZh ? "手動" : "Manual"], ["rally", isZh ? "落地得分" : "Rally"], ["sideout", isZh ? "發球得分" : "Side-out"]];
+  const items = tvTtOn || mode === "tt"
+    ? [["manual", isZh ? "手動" : "Manual"], ["tt", isZh ? "乒乓" : "Table tennis"]]
+    : [["manual", isZh ? "手動" : "Manual"], ["rally", isZh ? "落地得分" : "Rally"], ["sideout", isZh ? "發球得分" : "Side-out"]];
   return `<div class="tv-modes">${items.map(([k, t]) => `<button type="button" class="tv-mbtn${k === mode ? " on" : ""}" onclick="tvPickMode('${k}')">${t}</button>`).join("")}</div>${mode === "rally" ? tvSwapOptHTML(sw, isZh) : ""}`;
 }
 
@@ -2518,7 +2546,7 @@ function tvZhNum(n) {
 function tvAnnounce() {
   if (!tvVoiceOn()) return;
   const { cur } = tvCurrentMatch();
-  if (!cur || !cur.sv || !tvLive(cur) || (cur.sm !== "rally" && cur.sm !== "sideout")) return;
+  if (!cur || !cur.sv || !tvLive(cur) || (cur.sm !== "rally" && cur.sm !== "sideout" && cur.sm !== "tt")) return;
   const isZh = STATE.lang === "zh-TW";
   const t = cur.sv, a = tvScoreOf(cur, t), b = tvScoreOf(cur, tvOther(t));
   const withSn = cur.sm === "sideout" && tvSize(cur, t) === 2 && Number(cur.sn);
@@ -2528,8 +2556,9 @@ function tvAnnounce() {
   if (tvSize(cur, t) === 2) right = Number(cur.si || 0) === tvRc(cur, t);
   const tail = cur.sm === "rally" ? (isZh ? (right ? "，右邊發球" : "，左邊發球") : (right ? ", right side" : ", left side"))
     : withSn ? (isZh ? `，${tvZhNum(cur.sn)}號發球` : `, server ${cur.sn}`) : "";
-  const txt = isZh ? `${changed ? "換邊發球，" : ""}${tvZhNum(a)}比${tvZhNum(b)}${tail}`
-    : `${changed ? "Side out. " : ""}${a} to ${b}${tail}`;
+  const tt = cur.sm === "tt";
+  const txt = isZh ? `${changed ? (tt ? "換發球，" : "換邊發球，") : ""}${tvZhNum(a)}比${tvZhNum(b)}${tail}`
+    : `${changed ? (tt ? "Change of serve. " : "Side out. ") : ""}${a} to ${b}${tail}`;
   tvSpeak(txt);
 }
 function tvToggleVoice() {
@@ -2591,7 +2620,8 @@ function renderTvScreen() {
   // 記法：開打前（0 比 0、還沒按先發球）顯示三個選項；選落地／發球得分就換成輔助記分版面，直接填入維持原樣
   const started = canScore && tvLive(cur);
   const pregame = canScore && !started && bs === 0 && rs === 0;
-  const mode = started ? (cur.sm || "rally") : (cur.sm || tvDefaultMode(cur, ms));
+  let mode = started ? (cur.sm || "rally") : (cur.sm || tvDefaultMode(cur, ms));
+  if (!started && tvTtOn && mode !== "tt") mode = "manual"; // 乒乓按鈕出現時，沿用來的落地／發球得分不顯示，先當手動
   const isV2 = (started || pregame) && mode !== "manual";
   const portrait = !!(window.matchMedia && window.matchMedia("(orientation: portrait)").matches);
   const modeBar = pregame ? tvModeBarHTML(mode, isZh, cur.sw != null ? Number(cur.sw) === 1 : tvDefaultSw(cur, ms) === 1) : "";
@@ -2608,7 +2638,7 @@ function renderTvScreen() {
     <div class="tv-wrap${isV2 ? " tv-v2" : ""}">
       <div class="tv-top">
         <span class="tv-title">${escapeHTML(tData.name || "")}</span>
-        <span class="tv-game">${isZh ? `第 ${Number(cur.id)} 局` : `Game ${Number(cur.id)}`}${cur.completed ? `<em>${isZh ? "本局結束" : "Final"}</em>` : ""}</span>
+        <span class="tv-game" onpointerdown="tvHoldStart()" onpointerup="tvHoldEnd()" onpointerleave="tvHoldEnd()" onpointercancel="tvHoldEnd()" oncontextmenu="return false">${isZh ? `第 ${Number(cur.id)} 局` : `Game ${Number(cur.id)}`}${cur.completed ? `<em>${isZh ? "本局結束" : "Final"}</em>` : ""}</span>
         ${tvButtonsHTML(curIdx, ms.length, true, canScore, isV2 && started, isV2)}
       </div>
       ${modeBar}
