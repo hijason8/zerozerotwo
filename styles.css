@@ -463,3 +463,9 @@ textarea {
 @keyframes tvfxbg { 0% { background: rgba(251,191,36,.8); } 12% { background: rgba(251,191,36,.3); } 24% { background: rgba(251,191,36,.65); } 45% { background: rgba(251,191,36,.25); } 60% { background: rgba(251,191,36,.45); } 100% { background: rgba(251,191,36,0); } }
 @keyframes tvring { 0% { transform: scale(.3); opacity: .95; } 100% { transform: scale(8); opacity: 0; } }
 @keyframes tvpop { 0% { transform: scale(.2) rotate(-8deg); opacity: 0; } 10% { transform: scale(1.2) rotate(2deg); opacity: 1; } 18% { transform: scale(1) rotate(0); } 85% { opacity: 1; transform: scale(1.04); } 100% { transform: scale(1.15); opacity: 0; } }
+/* 本局結束：沒有 −1／+1 鈕，不用留底部空間，避免比分＋WIN 太高把隊員名字擠出框外；直放時「下一局」字縮小免得被截斷 */
+#tv-screen .tv-side.done { padding-bottom: 2vh; }
+@media (orientation: portrait) {
+  #tv-screen .tv-side.done { padding-bottom: 1vh; }
+  #tv-screen .tv-next { font-size: clamp(13px, 2.4vh, 30px); }
+}

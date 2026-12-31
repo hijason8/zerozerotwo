@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-82";
+} from "./utils.js?v=20261212-83";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-82";
+} from "./scheduler.js?v=20261212-83";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-82";
+} from "./globals.js?v=20261212-83";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2722,7 +2722,7 @@ function renderTvScreen() {
   const redWon = !!cur.completed && rs > bs;
   const canScore = !cur.completed;
   const side = (key, cls, arr, score, won) => `
-    <div class="tv-side ${cls}${won ? " win" : ""}">
+    <div class="tv-side ${cls}${won ? " win" : ""}${canScore ? "" : " done"}">
       <div class="tv-names">${(arr || []).filter(Boolean).map(n => `<div>${escapeHTML(n)}</div>`).join("")}</div>
       <div class="tv-score">${score}</div>
       ${won ? `<div class="tv-win">WIN</div>` : ""}
