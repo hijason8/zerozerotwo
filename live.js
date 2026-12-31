@@ -2635,7 +2635,7 @@ function renderTvScreen() {
 
   const curIdx = ms.findIndex(m => m.id === cur.id);
   root.innerHTML = `
-    <div class="tv-wrap${isV2 ? " tv-v2" : ""}">
+    <div class="tv-wrap${isV2 ? " tv-v2" : ""}${modeBar && !isV2 ? " tv-pre" : ""}">
       <div class="tv-top">
         <span class="tv-title">${escapeHTML(tData.name || "")}</span>
         <span class="tv-game" onpointerdown="tvHoldStart()" onpointerup="tvHoldEnd()" onpointerleave="tvHoldEnd()" onpointercancel="tvHoldEnd()" oncontextmenu="return false">${isZh ? `第 ${Number(cur.id)} 局` : `Game ${Number(cur.id)}`}${cur.completed ? `<em>${isZh ? "本局結束" : "Final"}</em>` : ""}</span>

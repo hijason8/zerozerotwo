@@ -435,3 +435,15 @@ textarea {
   #tv-screen .tv-v2 .tv-next { font-size: clamp(13px, 2.4vh, 30px); }
   #tv-screen .tv-v2 .tv-wrap, #tv-screen .tv-wrap.tv-v2 { gap: .8vh; }
 }
+
+/* 手動版面（0 比 0 時上面多一排記法按鈕，高度變少）：面板不准撐出畫面，分數與名字跟著縮 */
+#tv-screen .tv-wrap:not(.tv-v2) .tv-board { grid-template-rows: minmax(0, 1fr); }
+#tv-screen .tv-wrap:not(.tv-v2) .tv-side { min-height: 0; overflow: hidden; }
+#tv-screen .tv-wrap.tv-pre .tv-score { font-size: clamp(56px, 27vh, 420px); }
+#tv-screen .tv-wrap.tv-pre .tv-names { font-size: clamp(18px, 4.6vh, 64px); }
+#tv-screen .tv-wrap.tv-pre .tv-side { padding-bottom: 12vh; gap: 1vh; }
+@media (orientation: portrait) {
+  #tv-screen .tv-wrap:not(.tv-v2) .tv-board { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
+  #tv-screen .tv-wrap.tv-pre .tv-score { font-size: clamp(48px, 13vh, 300px); }
+  #tv-screen .tv-wrap.tv-pre .tv-side { padding-bottom: 10vh; }
+}
