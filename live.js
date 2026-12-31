@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-66";
+} from "./utils.js?v=20261212-67";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-66";
+} from "./scheduler.js?v=20261212-67";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-66";
+} from "./globals.js?v=20261212-67";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2390,7 +2390,17 @@ function tvScore(team) {
     if (!serving && m.sm === "sideout") return; // 發球得分：沒球權的隊不能直接加分
     const k = team === "blue" ? "blueScore" : "redScore";
     m[k] = Math.min(99, tvScoreOf(m, team) + 1);
-    if (m.sm === "tt") { m.sv = tvTtServer(m); return; } // 乒乓：每分都算，不換位，發球權由總分算
+    if (m.sm === "tt") {
+      // 乒乓：每分都算；發球權由總分算。換發球員時，剛發完球的那隊換位（搭檔移到右半場準備接下一輪的球），
+      // 新發球員是上一輪的接發球員（本來就站右半場）；發球與接發球都在右半場
+      const old = m.sv, nv = tvTtServer(m);
+      if (nv !== old) {
+        if (tvSize(m, old) === 2) { const rk = old === "blue" ? "rb" : "rr"; m[rk] = 1 - tvRc(m, old); }
+        m.sv = nv;
+      }
+      m.si = tvSize(m, m.sv) === 2 ? tvRc(m, m.sv) : 0;
+      return;
+    }
     if (serving) {
       // 發球得分一律換位；落地得分看選項：要換位＝兩人換邊、同一人繼續發；不換位＝沒人動，換成站在「單雙對應那一邊」的人發
       if (tvSize(m, team) === 2 && (m.sm === "sideout" || Number(m.sw) === 1)) { const rk = team === "blue" ? "rb" : "rr"; m[rk] = 1 - tvRc(m, team); }
@@ -2557,8 +2567,13 @@ function tvAnnounce() {
   const tail = cur.sm === "rally" ? (isZh ? (right ? "，右邊發球" : "，左邊發球") : (right ? ", right side" : ", left side"))
     : withSn ? (isZh ? `，${tvZhNum(cur.sn)}號發球` : `, server ${cur.sn}`) : "";
   const tt = cur.sm === "tt";
-  const txt = isZh ? `${changed ? (tt ? "換發球，" : "換邊發球，") : ""}${tvZhNum(a)}比${tvZhNum(b)}${tail}`
-    : `${changed ? (tt ? "Change of serve. " : "Side out. ") : ""}${a} to ${b}${tail}`;
+  // 乒乓：分數、（換發時）「換發球」，最後念發球的人的名字
+  const nm = tt ? String(tvNames(cur, t)[Number(cur.si) || 0] || "") : "";
+  const txt = tt
+    ? (isZh ? `${tvZhNum(a)}比${tvZhNum(b)}${changed ? "，換發球" : ""}${nm ? `，${nm}發球` : ""}`
+      : `${a} to ${b}${changed ? ", change of serve" : ""}${nm ? `, ${nm} serving` : ""}`)
+    : (isZh ? `${changed ? "換邊發球，" : ""}${tvZhNum(a)}比${tvZhNum(b)}${tail}`
+      : `${changed ? "Side out. " : ""}${a} to ${b}${tail}`);
   tvSpeak(txt);
 }
 function tvToggleVoice() {
