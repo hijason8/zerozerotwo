@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-74";
+} from "./utils.js?v=20261212-75";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-74";
+} from "./scheduler.js?v=20261212-75";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-74";
+} from "./globals.js?v=20261212-75";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2519,9 +2519,9 @@ function tvCeremony(on) {
       const fx = document.createElement("div");
       fx.className = "tv-fx";
       const isZh = STATE.lang === "zh-TW";
-      fx.innerHTML = `<i></i><i></i><i></i><b>${on ? (isZh ? "乒乓模式" : "TABLE TENNIS") : (isZh ? "回到匹克球" : "PICKLEBALL")}</b>`;
+      fx.innerHTML = `<i></i><i></i><i></i><i></i><i></i><b>${on ? (isZh ? "Ally 模式" : "ALLY MODE") : (isZh ? "回到匹克球" : "PICKLEBALL")}</b>`;
       root.appendChild(fx);
-      setTimeout(() => fx.remove(), 1800);
+      setTimeout(() => fx.remove(), 3800);
     }
   } catch (e) { /* 忽略 */ }
 }
