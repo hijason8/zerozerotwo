@@ -155,7 +155,7 @@
   </script>
 
   <!-- Custom Stylesheet -->
-  <link rel="stylesheet" href="./styles.css?v=20261212-70" />
+  <link rel="stylesheet" href="./styles.css?v=20261212-71" />
   <!-- Tailwind CSS：預先產生好的樣式檔（設定在 tailwind.config.js，改了 class 後執行 ./build-css.sh）
        放在 styles.css 之後，維持與原本 CDN 版相同的樣式優先順序 -->
   <link rel="stylesheet" href="./tailwind.css?v=20261111-1" />
@@ -842,6 +842,14 @@
             <i data-lucide="user-plus" class="w-4 h-4 text-emerald-500"></i> <span
               id="t-btn-add-live-player">補入名單</span>
           </button>
+          <button type="button" onclick="openCourtMerge()" id="btn-court-merge"
+            class="py-2.5 px-3 rounded-xl card-inner border hover:border-emerald-500/50 text-black dark:text-white font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-sm active:scale-95">
+            <i data-lucide="layout-list" class="w-4 h-4 text-emerald-500"></i> <span>場地表</span>
+          </button>
+          <button type="button" onclick="openRosterCodes()" id="btn-roster-codes"
+            class="py-2.5 px-3 rounded-xl card-inner border hover:border-emerald-500/50 text-black dark:text-white font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-sm active:scale-95">
+            <i data-lucide="list-ordered" class="w-4 h-4 text-emerald-500"></i> <span>參賽代碼</span>
+          </button>
           <button type="button" onclick="completeTournamentAndReturn()" id="btn-finish-practice"
             class="hidden py-2.5 px-3 rounded-xl card-inner border hover:border-teal-500/50 text-black dark:text-white font-bold text-xs items-center justify-center gap-1.5 transition shadow-sm active:scale-95 cursor-pointer">
             <i data-lucide="check-circle" class="w-4 h-4 text-teal-500"></i>
@@ -855,14 +863,6 @@
           <button type="button" onclick="liveDeleteTournament()" id="btn-live-delete-tournament"
             class="py-2.5 px-3 rounded-xl card-inner border hover:border-rose-500/50 text-black dark:text-white font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-sm active:scale-95">
             <i data-lucide="trash-2" class="w-4 h-4 text-rose-500"></i> <span id="t-btn-live-delete">刪除賽事</span>
-          </button>
-          <button type="button" onclick="openCourtMerge()" id="btn-court-merge"
-            class="py-2.5 px-3 rounded-xl card-inner border hover:border-emerald-500/50 text-black dark:text-white font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-sm active:scale-95">
-            <i data-lucide="layout-list" class="w-4 h-4 text-emerald-500"></i> <span>場地表</span>
-          </button>
-          <button type="button" onclick="openRosterCodes()" id="btn-roster-codes"
-            class="py-2.5 px-3 rounded-xl card-inner border hover:border-emerald-500/50 text-black dark:text-white font-bold text-xs flex items-center justify-center gap-1.5 transition shadow-sm active:scale-95">
-            <i data-lucide="list-ordered" class="w-4 h-4 text-emerald-500"></i> <span>參賽代碼</span>
           </button>
         </div>
       </div>
@@ -2237,7 +2237,7 @@
       limitToLast,
       runTransaction
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-    import { I18N } from "./i18n.js?v=20261212-70";
+    import { I18N } from "./i18n.js?v=20261212-71";
     window.I18N = I18N;
 
     function t(key) {
@@ -2259,14 +2259,14 @@
       safeGetLocalJSON,
       sha256,
       isTransientPlayer
-    } from "./utils.js?v=20261212-70";
-    import "./club.js?v=20261212-70";
-    import "./tournament-create.js?v=20261212-70";
-    import "./live.js?v=20261212-70";
-    import "./activities.js?v=20261212-70";
-    import "./hub.js?v=20261212-70";
-    import "./line.js?v=20261212-70";
-    import { applyLanguageUI } from "./i18n-ui.js?v=20261212-70";
+    } from "./utils.js?v=20261212-71";
+    import "./club.js?v=20261212-71";
+    import "./tournament-create.js?v=20261212-71";
+    import "./live.js?v=20261212-71";
+    import "./activities.js?v=20261212-71";
+    import "./hub.js?v=20261212-71";
+    import "./line.js?v=20261212-71";
+    import { applyLanguageUI } from "./i18n-ui.js?v=20261212-71";
 
     window.escapeHTML = escapeHTML;
     window.escapeHtml = escapeHTML;
