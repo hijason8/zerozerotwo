@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-79";
+} from "./utils.js?v=20261212-80";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-79";
+} from "./scheduler.js?v=20261212-80";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-79";
+} from "./globals.js?v=20261212-80";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2149,7 +2149,6 @@ let _tvFromUrl = (() => {
   } catch (e) { return null; }
 })();
 const _tv = { active: false, pinId: null, doneId: null, doneAt: 0, timer: null, lock: null };
-const TV_RESULT_MS = 8000;
 
 // 按「大螢幕」：電腦開新視窗（可拖到電視上）；手機（或視窗被擋住）直接在目前分頁切成大螢幕，再用手機投影
 function openTvScreen(matchId) {
@@ -2706,18 +2705,8 @@ function renderTvScreen() {
   const ms = (tData.matches || []).filter(m => m && !m.voided);
   let cur = ms.find(m => m.id === _tv.pinId);
 
-  // 這局完賽：先停幾秒顯示結果，再跳到下一個還沒打完的局（手動切去看的舊局不跳）
-  if (cur && cur.completed) {
-    if (_tv.doneId !== cur.id) { _tv.doneId = cur.id; _tv.doneAt = Date.now(); }
-    const left = TV_RESULT_MS - (Date.now() - _tv.doneAt);
-    if (left <= 0) {
-      const nxt = ms.find(m => !m.completed);
-      if (nxt) { _tv.pinId = nxt.id; _tv.doneId = null; cur = nxt; }
-    } else {
-      _tv.timer = setTimeout(renderTvScreen, left + 50);
-    }
-  }
   if (!cur) cur = ms.find(m => !m.completed) || ms[ms.length - 1];
+  if (cur) _tv.pinId = cur.id; // 釘住這一局：完賽後停在結果，按右箭頭才換局（不自動跳）
 
   if (!cur) {
     root.innerHTML = `<div class="tv-wrap"><div class="tv-top"><span>${escapeHTML(tData.name || "")}</span><span></span>${tvButtonsHTML(0, 0, false, false)}</div>
