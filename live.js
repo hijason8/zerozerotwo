@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-76";
+} from "./utils.js?v=20261212-77";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-76";
+} from "./scheduler.js?v=20261212-77";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-76";
+} from "./globals.js?v=20261212-77";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2486,17 +2486,25 @@ function tvUnlockAudio() {
 }
 function tvCeremony(on) {
   try { if (navigator.vibrate) navigator.vibrate(on ? [80, 40, 80, 40, 80, 40, 220] : [120, 60, 120]); } catch (e) { /* 忽略 */ }
-  try { // 開啟：往上的五個音＋最後一個和弦；關閉：往下兩個音
+  try { // 開啟：「遊戲升級」——快速琶音一路爬到高音，最後閃閃發亮的和弦（約 2 秒）；關閉：往下兩個音
     const ac = tvAudio;
+    const tone = (f, t0, dur, type, vol) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = type; o.frequency.value = f; o.connect(g); g.connect(ac.destination);
+      g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(vol, t0 + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    };
+    const chord = (fs, t0, dur, type, vol) => fs.forEach(f => tone(f, t0, dur, type, vol / fs.length * 1.8));
     const play = () => {
-      const t = ac.currentTime;
-      const notes = on ? [[0, 523], [0.11, 659], [0.22, 784], [0.33, 1047], [0.44, 1319], [0.6, 1047], [0.6, 1319], [0.6, 1568]] : [[0, 784], [0.14, 523]];
-      notes.forEach(([d, f]) => {
-        const o = ac.createOscillator(), g = ac.createGain();
-        o.type = "triangle"; o.frequency.value = f; o.connect(g); g.connect(ac.destination);
-        g.gain.setValueAtTime(0.16, t + d); g.gain.exponentialRampToValueAtTime(0.001, t + d + (on && d >= 0.6 ? 0.5 : 0.16));
-        o.start(t + d); o.stop(t + d + (on && d >= 0.6 ? 0.52 : 0.18));
-      });
+      const t = ac.currentTime + 0.05;
+      if (on) {
+        [523, 587, 659, 784, 880, 1047, 1175, 1319, 1568, 1760, 2093].forEach((f, j) => tone(f, t + j * 0.075, 0.14, "triangle", 0.09));
+        [2093, 2637, 3136, 2637, 3136, 4186].forEach((f, j) => tone(f, t + 0.9 + j * 0.09, 0.5, "sine", 0.05));
+        chord([523, 659, 784, 1047], t + 0.9, 1.2, "triangle", 0.12);
+      } else {
+        tone(784, t, 0.18, "triangle", 0.12);
+        tone(523, t + 0.14, 0.25, "triangle", 0.12);
+      }
     };
     if (ac) { if (ac.state === "running") play(); else ac.resume().then(play).catch(play); }
   } catch (e) { /* 忽略 */ }
