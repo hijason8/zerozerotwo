@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-52";
+} from "./utils.js?v=20261212-53";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-52";
+} from "./scheduler.js?v=20261212-53";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-52";
+} from "./globals.js?v=20261212-53";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2422,7 +2422,7 @@ function tvV2BoardHTML(cur, mode, started, isZh, portrait) {
       let fn, txt;
       if (mode === "sideout" && !serving) {
         fn = "tvFault()";
-        txt = tvSize(cur, cur.sv) === 2 && Number(cur.sn) === 1 ? (isZh ? "換第二發球員" : "Second server") : (isZh ? `換${label(team)}發球` : "Side out");
+        txt = isZh ? `${label(team)}贏球` : `${label(team)} wins rally`; // 發球得分：接發方贏球不加分，後果（換第二發球員或換邊）交給報分與綠點呈現
       } else {
         fn = `tvScore('${team}')`;
         txt = isZh ? `${label(team)}得分 +1` : `${label(team)} +1`;
