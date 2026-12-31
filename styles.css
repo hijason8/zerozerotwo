@@ -361,7 +361,7 @@ textarea {
 #tv-screen .tv-v2 .tv-side { flex-direction: row; justify-content: center; align-items: stretch; gap: 1.2vw; padding: 2vh 1vw; }
 #tv-screen .tv-v2 .tv-side.second { flex-direction: row-reverse; }
 #tv-screen .tv-v2 .tv-pls { width: 17%; flex: none; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5vh; }
-#tv-screen .tv-v2 .tv-pn { max-width: 100%; text-align: center; font-weight: 800; font-size: clamp(14px, 3.6vh, 48px); line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-all; }
+#tv-screen .tv-v2 .tv-pn { max-width: 100%; text-align: center; font-weight: 800; font-size: clamp(16px, 4.4vh, 56px); line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-all; }
 #tv-screen .tv-dot { display: inline-block; width: .6em; height: .6em; border-radius: 50%; background: #22c55e; margin-right: .3em; vertical-align: middle; }
 #tv-screen .tv-swp { flex: none; width: 4.6vh; height: 4.6vh; min-width: 30px; min-height: 30px; border-radius: 999px; border: 1px solid rgba(255,255,255,.45); background: rgba(255,255,255,.08); color: #fff; display: flex; align-items: center; justify-content: center; }
 #tv-screen .tv-v2 .tv-mid2 { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 1.5vh; }
@@ -380,4 +380,13 @@ textarea {
   #tv-screen .tv-v2 .tv-pn { flex: 1; font-size: clamp(14px, 2.6vh, 36px); }
   #tv-screen .tv-v2 .tv-mid2 { width: 100%; }
   #tv-screen .tv-v2 .tv-score { font-size: clamp(56px, 15vh, 260px); }
+}
+/* 下一局那行：太長時右邊用「…」，不要左右兩邊一起被切掉 */
+#tv-screen .tv-next { display: block; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 直接填入的隊名：每位最多兩行，直放時兩人並排，超長名字不會把版面撐出框外 */
+#tv-screen .tv-names { max-width: 100%; min-width: 0; }
+#tv-screen .tv-names > div { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-all; }
+@media (orientation: portrait) {
+  #tv-screen .tv-names { flex-wrap: nowrap; width: 100%; }
+  #tv-screen .tv-names > div { flex: 1 1 0; min-width: 0; font-size: clamp(16px, 3vh, 44px); }
 }
