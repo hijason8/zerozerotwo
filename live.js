@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-92";
+} from "./utils.js?v=20261212-93";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-92";
+} from "./scheduler.js?v=20261212-93";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-92";
+} from "./globals.js?v=20261212-93";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2643,14 +2643,21 @@ function tvV2BoardHTML(cur, mode, started, isZh, portrait) {
   const sideHTML = (team, bi) => {
     // 進行中：按鈕只在有球權的那一隊（得分／失分）；另一隊留空位，避免畫面跳動。「上一步」在右上角
     let acts;
-    if (!started) {
+    const mine = tvScoreOf(cur, team), theirs = tvScoreOf(cur, tvOther(team));
+    if (cur.completed) {
+      // 本局結束：贏的那隊比分下面標 WIN，輸的那隊留同高度空位，畫面不跳
+      acts = `<span class="tv-win"${mine > theirs ? "" : ' style="visibility:hidden"'}>WIN</span>`;
+    } else if (mode === "manual") {
+      acts = `<button type="button" class="tv-abtn undo" onclick="tvStep('${team}',-1)">−1</button><button type="button" class="tv-abtn main" onclick="tvStep('${team}',1)">+1</button>`;
+    } else if (!started) {
       acts = `<button type="button" class="tv-abtn main" onclick="tvStart('${team}')">${isZh ? "發球" : "Serve"}</button>`;
     } else if (cur.sv === team) {
       acts = `<button type="button" class="tv-abtn main" onclick="tvScore('${team}')">${isZh ? "得分" : "Score"}</button><button type="button" class="tv-abtn main" onclick="tvLose()">${isZh ? "失分" : "Lose"}</button>`;
     } else {
       acts = `<button type="button" class="tv-abtn main" tabindex="-1" aria-hidden="true" style="visibility:hidden">&nbsp;</button>`;
     }
-    return `<div class="tv-side ${team}${bi === 1 ? " second" : ""}">
+    const won = !!cur.completed && mine > theirs;
+    return `<div class="tv-side ${team}${bi === 1 ? " second" : ""}${won ? " win" : ""}">
       ${tvPlayersHTML(cur, team, bi, portrait, started)}
       <div class="tv-mid2"><div class="tv-score">${tvScoreOf(cur, team)}</div><div class="tv-acts">${acts}</div></div>
     </div>`;
@@ -2772,7 +2779,7 @@ function renderTvScreen() {
   const pregame = canScore && !started && bs === 0 && rs === 0;
   let mode = started ? (cur.sm || "rally") : (cur.sm || tvDefaultMode(cur, ms));
   if (!started && tvTtOn && mode !== "tt") mode = "manual"; // 乒乓按鈕出現時，沿用來的落地／發球得分不顯示，先當手動
-  const isV2 = (started || pregame) && mode !== "manual";
+  const isV2 = true; // 手動也用「人在兩側、比分在中間」的場地排版（跟落地得分／發球得分同一套），手動的按鈕是 −1／+1
   const portrait = !!(window.matchMedia && window.matchMedia("(orientation: portrait)").matches);
   const modeBar = pregame ? tvModeBarHTML(mode, isZh, cur.sw != null ? Number(cur.sw) === 1 : tvDefaultSw(cur, ms) === 1, [11, 15, 21].includes(Number(cur.tg)) ? Number(cur.tg) : tvDefaultTg(cur, ms)) : "";
 
@@ -2790,7 +2797,7 @@ function renderTvScreen() {
       <div class="tv-top">
         <span class="tv-title">${escapeHTML(tData.name || "")}</span>
         <span class="tv-game" onpointerdown="tvHoldStart()" onpointerup="tvHoldEnd()" onpointerleave="tvHoldEnd()" onpointercancel="tvHoldEnd()" oncontextmenu="return false">${tData.local ? tvModeName(mode, isZh) : `${isZh ? `第 ${Number(cur.id)} 局` : `Game ${Number(cur.id)}`}${cur.completed ? `<em>${isZh ? "本局結束" : "Final"}</em>` : ""}`}</span>
-        ${tvButtonsHTML(curIdx, ms.length, true, canScore, isV2 && started, isV2, !!nxt, !!tData.local)}
+        ${tvButtonsHTML(curIdx, ms.length, true, canScore, started, mode !== "manual", !!nxt, !!tData.local)}
       </div>
       ${modeBar}
       ${isV2 ? tvV2BoardHTML(cur, mode, started, isZh, portrait) : `<div class="tv-board">${cur.flipped === true ? redHTML + blueHTML : blueHTML + redHTML}</div>`}

@@ -479,3 +479,6 @@ textarea {
 #tv-screen { --vh: 1vh; }
 @supports (height: 1dvh) { #tv-screen { --vh: 1dvh; } }
 #tv-screen .tv-bars { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: calc(1 * var(--vh, 1vh)) 2vw; }
+/* 手動也用場地排版：−1 比 +1 窄一點；本局結束的 WIN 放在比分下面置中 */
+#tv-screen .tv-acts .tv-abtn.undo { flex: 0 0 32%; }
+#tv-screen .tv-acts .tv-win { margin: 0 auto; }
