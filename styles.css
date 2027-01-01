@@ -482,3 +482,8 @@ textarea {
 /* 手動也用場地排版：−1 比 +1 窄一點；本局結束的 WIN 放在比分下面置中 */
 #tv-screen .tv-acts .tv-abtn.undo { flex: 0 0 32%; }
 #tv-screen .tv-acts .tv-win { margin: 0 auto; }
+/* 記法列永遠同一行（不換行），字級固定（不因有沒有「不換位｜換位」而變），下面的版面切換記法時不會跳動 */
+#tv-screen .tv-bars { flex-wrap: nowrap; }
+#tv-screen .tv-bars .tv-seg { flex: none; }
+#tv-screen .tv-bars .tv-mbtn { line-height: 1.3; font-size: clamp(12px, min(calc(2.6 * var(--vh, 1vh)), 3.6vw), 26px); padding: calc(.9 * var(--vh, 1vh)) 2.2vw; }
+#tv-screen .tv-bars .tv-seg-sm .tv-mbtn { line-height: 1.3; font-size: clamp(11px, min(calc(2.2 * var(--vh, 1vh)), 3.3vw), 22px); padding: calc(.6 * var(--vh, 1vh)) 2vw; }

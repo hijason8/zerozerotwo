@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-93";
+} from "./utils.js?v=20261212-94";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-93";
+} from "./scheduler.js?v=20261212-94";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-93";
+} from "./globals.js?v=20261212-94";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2611,13 +2611,13 @@ window.tvHoldStart = tvHoldStart; window.tvHoldEnd = tvHoldEnd;
 function tvModeBarHTML(mode, isZh, sw, tg) {
   const seg = (items, cls) => `<div class="tv-modes tv-seg${cls ? " " + cls : ""}">${items.join("")}</div>`;
   if (tvTtOn || mode === "tt") { // 乒乓：不要有「手動」，直接 11／15／21 三顆
-    return seg([11, 15, 21].map(v => `<button type="button" class="tv-mbtn${mode === "tt" && tg === v ? " on" : ""}" onclick="tvPickTt(${v})">${v}</button>`));
+    return `<div class="tv-bars">${seg([11, 15, 21].map(v => `<button type="button" class="tv-mbtn${mode === "tt" && tg === v ? " on" : ""}" onclick="tvPickTt(${v})">${v}</button>`))}</div>`;
   }
   const items = [["manual", isZh ? "手動" : "Manual"], ["rally", isZh ? "落地得分" : "Rally"], ["sideout", isZh ? "發球得分" : "Side-out"]];
   const main = seg(items.map(([k, t]) => `<button type="button" class="tv-mbtn${k === mode ? " on" : ""}" onclick="tvPickMode('${k}')">${t}</button>`));
   // 落地得分：得分後同隊要不要換位，直接兩顆並排（預設不換位）
   const swap = mode === "rally" ? seg([[0, isZh ? "不換位" : "Stay"], [1, isZh ? "換位" : "Swap"]].map(([v, t]) => `<button type="button" class="tv-mbtn${(sw ? 1 : 0) === v ? " on" : ""}" onclick="tvPickSwap(${v})">${t}</button>`), "tv-seg-sm") : "";
-  return `<div class="tv-bars">${main}${swap}</div>`; // 橫放時兩條排同一行，直放放不下才換行
+  return `<div class="tv-bars">${main}${swap}</div>`; // 永遠同一行：選落地得分時「不換位｜換位」出現在記法右邊，記法整組往左挪讓位，下面的版面不會動
 }
 
 // 一隊的選手：兩人照球場站位排（各隊自己的左／右半場），發球的人名字前有綠點，兩人中間是互換圖示
