@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-83";
+import { escapeHTML, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-84";
 
 // 產生不重複的賽事代碼：建立前先確認代碼沒人用過，避免覆蓋既有賽事
 async function generateUniqueTournamentId() {
@@ -35,7 +35,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-83";
+} from "./scheduler.js?v=20261212-84";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -52,7 +52,7 @@ import {
   addMyTournamentId,
   addCreatedTournamentId,
   openClubSpace
-} from "./globals.js?v=20261212-83";
+} from "./globals.js?v=20261212-84";
 
 const AUTO_GEN_HINT = {
   zh: { rotating: "產生「臨打」名額，成績不計入社團總戰績。",
@@ -129,6 +129,58 @@ const isTransientPlayer = (name) => {
       lucide.createIcons();
     }
     window.setCreateEntryType = setCreateEntryType;
+
+    // ---- 快速計分（建立賽事頁的「計分」）：只存在這支手機，不留紀錄 ----
+    function setCreateKind(kind) {
+      const isScore = kind === "score";
+      const on = "px-4 py-1.5 rounded-lg transition-all font-bold bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm";
+      const off = "px-4 py-1.5 rounded-lg transition-all font-semibold text-stone-500 dark:text-slate-400";
+      const bS = document.getElementById("btn-kind-score"), bE = document.getElementById("btn-kind-event");
+      if (bS) bS.className = isScore ? on : off;
+      if (bE) bE.className = isScore ? off : on;
+      document.getElementById("quick-score-panel")?.classList.toggle("hidden", !isScore);
+      document.getElementById("form-create-tournament")?.classList.toggle("hidden", isScore);
+      if (isScore) {
+        try {
+          const last = JSON.parse(localStorage.getItem("pb_quick_names") || "null");
+          if (last && !document.getElementById("qs-b1").value) {
+            ["b1", "b2", "r1", "r2"].forEach(k => { const el = document.getElementById("qs-" + k); if (el) el.value = last[k] || ""; });
+          }
+        } catch (e) { /* 沒有上次的名字就空白 */ }
+        setQuickType(document.getElementById("btn-qs-singles")?.dataset.on === "1" ? "singles" : "doubles");
+      }
+    }
+    window.setCreateKind = setCreateKind;
+
+    function setQuickType(type) {
+      const single = type === "singles";
+      const on = "px-2.5 py-1 rounded-lg transition-all font-bold bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm";
+      const off = "px-2.5 py-1 rounded-lg transition-all font-semibold text-stone-500 dark:text-slate-400";
+      const bD = document.getElementById("btn-qs-doubles"), bS = document.getElementById("btn-qs-singles");
+      if (bD) bD.className = single ? off : on;
+      if (bS) { bS.className = single ? on : off; bS.dataset.on = single ? "1" : "0"; }
+      ["qs-b2", "qs-r2"].forEach(id => document.getElementById(id)?.classList.toggle("hidden", single));
+      const isZh = STATE.lang === "zh-TW";
+      const ph = { "qs-b1": isZh ? "藍 1" : "Blue 1", "qs-b2": isZh ? "藍 2" : "Blue 2", "qs-r1": isZh ? "紅 1" : "Red 1", "qs-r2": isZh ? "紅 2" : "Red 2" };
+      Object.keys(ph).forEach(id => { const el = document.getElementById(id); if (el) el.placeholder = single && id.endsWith("1") ? (id.startsWith("qs-b") ? (isZh ? "藍隊" : "Blue") : (isZh ? "紅隊" : "Red")) : ph[id]; });
+    }
+    window.setQuickType = setQuickType;
+
+    function submitQuickScore() {
+      const isZh = STATE.lang === "zh-TW";
+      const single = document.getElementById("btn-qs-singles")?.dataset.on === "1";
+      const v = id => (document.getElementById(id)?.value || "").trim();
+      const names = { b1: v("qs-b1"), b2: v("qs-b2"), r1: v("qs-r1"), r2: v("qs-r2") };
+      try { localStorage.setItem("pb_quick_names", JSON.stringify(names)); } catch (e) { /* 存不了就算了 */ }
+      // 沒填的用預設名字；同隊兩人填一樣的名字時，後面加 2 避免重複
+      const fix = (a, b) => (a && a === b ? b + " 2" : b);
+      const blue = single ? [names.b1 || (isZh ? "藍隊" : "Blue")] : [names.b1 || (isZh ? "藍 1" : "Blue 1"), names.b2 || (isZh ? "藍 2" : "Blue 2")];
+      const red = single ? [names.r1 || (isZh ? "紅隊" : "Red")] : [names.r1 || (isZh ? "紅 1" : "Red 1"), names.r2 || (isZh ? "紅 2" : "Red 2")];
+      if (blue.length === 2) blue[1] = fix(blue[0], blue[1]);
+      if (red.length === 2) red[1] = fix(red[0], red[1]);
+      if (typeof window.startQuickScore === "function") window.startQuickScore(blue, red);
+    }
+    window.submitQuickScore = submitQuickScore;
 
     function triggerCreateTournament(entryMode) {
       if (entryMode) setCreateEntryType(entryMode);

@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-83";
+} from "./utils.js?v=20261212-84";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-83";
+} from "./scheduler.js?v=20261212-84";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-83";
+} from "./globals.js?v=20261212-84";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2096,13 +2096,13 @@ async function syncLiveScore(matchId, side, change) {
   // 在主頁面手動改分數：大螢幕輔助記分的狀態作廢（清掉 sc），0 比 0 時才會重新出現三個記法按鈕
   const staleTv = !!m.sv || m.sc != null;
   if (staleTv) m.sc = null;
-  saveToLocalTournaments(tObj);
-  if (!STATE.db) return;
+  qSave(tObj);
+  if (!qDb()) return;
   try {
     const path = `tournaments/${tObj.id}/matches/${idx}/${field}`;
     const updates = { [path]: change.delta != null ? increment(change.delta) : next };
     if (staleTv) updates[`tournaments/${tObj.id}/matches/${idx}/sc`] = null;
-    await update(ref(STATE.db), updates);
+    await update(ref(qDb()), updates);
   } catch (e) {
     console.error("Live score sync error:", e);
     showToast(STATE.lang === "zh-TW" ? "同步失敗，請檢查網路" : "Sync failed, check your network", "warning");
@@ -2123,12 +2123,12 @@ async function toggleMatchFlip(matchId) {
   if (idx === -1) return;
   const m = tObj.matches[idx];
   m.flipped = !(m.flipped === true);
-  saveToLocalTournaments(tObj);
-  renderLiveUI(tObj);
+  qSave(tObj);
+  if (!tObj.local) renderLiveUI(tObj);
   if (_tv.active) renderTvScreen();
-  if (!STATE.db) return;
+  if (!qDb()) return;
   try {
-    await update(ref(STATE.db), { [`tournaments/${tObj.id}/matches/${idx}/flipped`]: m.flipped });
+    await update(ref(qDb()), { [`tournaments/${tObj.id}/matches/${idx}/flipped`]: m.flipped });
   } catch (e) {
     console.error("Flip sync error:", e);
     showToast(STATE.lang === "zh-TW" ? "同步失敗，請檢查網路" : "Sync failed, check your network", "warning");
@@ -2151,6 +2151,41 @@ let _tvFromUrl = (() => {
 const _tv = { active: false, pinId: null, doneId: null, doneAt: 0, timer: null, lock: null };
 
 // 按「大螢幕」：電腦開新視窗（可拖到電視上）；手機（或視窗被擋住）直接在目前分頁切成大螢幕，再用手機投影
+// ==================== 快速計分（純本機，不進資料庫） ====================
+// 從「建立賽事」頁的「計分」進來：用一份只存在記憶體裡的假賽事（local: true）開大螢幕，
+// 所有寫資料庫、存賽事列表的動作都跳過（qDb / qSave）。關掉大螢幕就消失，不留紀錄。
+const qDb = () => (STATE.tournamentData && STATE.tournamentData.local ? null : STATE.db);
+function qSave(tObj) { if (tObj && !tObj.local) saveToLocalTournaments(tObj); }
+let _quickPrev = null;
+function startQuickScore(blue, red) {
+  const b = (blue || []).filter(Boolean), r = (red || []).filter(Boolean);
+  if (!b.length || !r.length) return;
+  _quickPrev = STATE.tournamentData || null;
+  STATE.tournamentData = {
+    id: "QUICK", name: STATE.lang === "zh-TW" ? "快速計分" : "Quick score", local: true, status: "live",
+    players: [...b, ...r], matches: [{ id: 1, blue: b, red: r, blueScore: 0, redScore: 0, completed: false, voided: false }]
+  };
+  startTvScreen(1);
+}
+window.startQuickScore = startQuickScore;
+
+// 「再來一局」：同樣兩隊、比分歸零、顯示左右對調（打完一局換邊），記法選擇沿用上一局
+function tvNewGame() {
+  const tObj = STATE.tournamentData;
+  if (!tObj || !tObj.local) return;
+  const ms = tObj.matches;
+  const last = ms[ms.length - 1];
+  const nm = { id: last.id + 1, blue: last.blue, red: last.red, blueScore: 0, redScore: 0, completed: false, voided: false, flipped: last.flipped !== true };
+  if (last.sm) nm.sm = last.sm;
+  if (last.sw != null) nm.sw = last.sw;
+  if (last.tg != null) nm.tg = last.tg;
+  if (last.sf != null) nm.sf = last.sf;
+  ms.push(nm);
+  _tv.pinId = nm.id; _tv.doneId = null;
+  renderTvScreen();
+}
+window.tvNewGame = tvNewGame;
+
 function openTvScreen(matchId) {
   tvTtOn = false;
   const tData = STATE.tournamentData;
@@ -2203,6 +2238,7 @@ function closeTvScreen() {
     u.searchParams.delete("screen");
     window.history.replaceState(window.history.state, "", u.pathname + u.search);
   } catch (e) { /* 網址整理失敗不影響 */ }
+  if (STATE.tournamentData && STATE.tournamentData.local) { STATE.tournamentData = _quickPrev; _quickPrev = null; return; } // 快速計分：丟掉假賽事，不留紀錄
   if (STATE.tournamentData) renderLiveUI(STATE.tournamentData);
 }
 window.closeTvScreen = closeTvScreen;
@@ -2221,13 +2257,13 @@ async function tvFinish() {
   if (idx === -1) return;
   const m = tObj.matches[idx];
   m.blueScore = bs; m.redScore = rs; m.completed = true; m.voided = false; m.sc = null;
-  saveToLocalTournaments(tObj);
+  qSave(tObj);
   renderTvScreen();
   showToast(isZh ? "本局完賽" : "Game finished", "success");
-  if (STATE.db) {
+  if (qDb()) {
     try {
       const base = `tournaments/${tObj.id}/matches/${idx}`;
-      await update(ref(STATE.db), { [`${base}/blueScore`]: bs, [`${base}/redScore`]: rs, [`${base}/completed`]: true, [`${base}/voided`]: false, [`${base}/sc`]: null });
+      await update(ref(qDb()), { [`${base}/blueScore`]: bs, [`${base}/redScore`]: rs, [`${base}/completed`]: true, [`${base}/voided`]: false, [`${base}/sc`]: null });
     } catch (e) {
       console.error("Save score error:", e);
       showToast(isZh ? "雲端同步失敗，已存至本地" : "Cloud sync failed, saved locally", "warning");
@@ -2275,7 +2311,7 @@ function tvStep(side, delta) {
     cur.sm = "manual";
     const tObj = STATE.tournamentData;
     const idx = tObj.matches.findIndex(x => x && x.id === cur.id);
-    if (STATE.db && idx !== -1) update(ref(STATE.db), { [`tournaments/${tObj.id}/matches/${idx}/sm`]: "manual" }).catch(() => {});
+    if (qDb() && idx !== -1) update(ref(qDb()), { [`tournaments/${tObj.id}/matches/${idx}/sm`]: "manual" }).catch(() => {});
   }
   syncLiveScore(cur.id, side, { delta });
   renderTvScreen(); // syncLiveScore 已先更新本機資料
@@ -2364,12 +2400,12 @@ function tvCommit(mutate, pushHist) {
     m.hist = h;
   }
   m.sc = `${tvScoreOf(m, "blue")},${tvScoreOf(m, "red")}`;
-  saveToLocalTournaments(tObj);
+  qSave(tObj);
   renderTvScreen();
-  if (!STATE.db) return;
+  if (!qDb()) return;
   const nz = v => (v === undefined || v === "" ? null : v);
   const base = `tournaments/${tObj.id}/matches/${idx}`;
-  update(ref(STATE.db), {
+  update(ref(qDb()), {
     [`${base}/blueScore`]: tvScoreOf(m, "blue"), [`${base}/redScore`]: tvScoreOf(m, "red"),
     [`${base}/sm`]: nz(m.sm), [`${base}/sw`]: nz(m.sw), [`${base}/sf`]: nz(m.sf), [`${base}/tg`]: nz(m.tg), [`${base}/sv`]: nz(m.sv), [`${base}/sn`]: nz(m.sn), [`${base}/si`]: nz(m.si),
     [`${base}/rb`]: nz(m.rb), [`${base}/rr`]: nz(m.rr), [`${base}/sc`]: m.sc,
@@ -2746,7 +2782,8 @@ function renderTvScreen() {
   const nxt = ms.find(m => !m.completed && m.id !== cur.id);
   const joinNames = team => (team || []).filter(Boolean).join(" & ");
   let nextText = "";
-  if (nxt) nextText = `${isZh ? "下一局" : "Next"}：${escapeHTML(joinNames(nxt.blue))}  vs  ${escapeHTML(joinNames(nxt.red))}`;
+  if (tData.local) nextText = cur.completed ? (isZh ? "按右上角 ↺ 再來一局" : "Tap ↺ for a new game") : "";
+  else if (nxt) nextText = `${isZh ? "下一局" : "Next"}：${escapeHTML(joinNames(nxt.blue))}  vs  ${escapeHTML(joinNames(nxt.red))}`;
   else if (cur.completed) nextText = isZh ? "所有局數已完賽" : "All games finished";
   else nextText = isZh ? "最後一局" : "Last game";
 
@@ -2756,7 +2793,7 @@ function renderTvScreen() {
       <div class="tv-top">
         <span class="tv-title">${escapeHTML(tData.name || "")}</span>
         <span class="tv-game" onpointerdown="tvHoldStart()" onpointerup="tvHoldEnd()" onpointerleave="tvHoldEnd()" onpointercancel="tvHoldEnd()" oncontextmenu="return false">${isZh ? `第 ${Number(cur.id)} 局` : `Game ${Number(cur.id)}`}${cur.completed ? `<em>${isZh ? "本局結束" : "Final"}</em>` : ""}</span>
-        ${tvButtonsHTML(curIdx, ms.length, true, canScore, isV2 && started, isV2, !!nxt)}
+        ${tvButtonsHTML(curIdx, ms.length, true, canScore, isV2 && started, isV2, !!nxt, !!tData.local)}
       </div>
       ${modeBar}
       ${isV2 ? tvV2BoardHTML(cur, mode, started, isZh, portrait) : `<div class="tv-board">${cur.flipped === true ? redHTML + blueHTML : blueHTML + redHTML}</div>`}
@@ -2766,7 +2803,7 @@ function renderTvScreen() {
   lucide.createIcons({ root });
 }
 
-function tvButtonsHTML(curIdx, total, showNav, canScore, showUndo, showVoice, hasNext) {
+function tvButtonsHTML(curIdx, total, showNav, canScore, showUndo, showVoice, hasNext, isLocal) {
   const undo = showUndo ? `
     <button type="button" onclick="tvUndo()" class="tv-btn" title="${STATE.lang === "zh-TW" ? "上一步" : "Undo"}" aria-label="${STATE.lang === "zh-TW" ? "上一步" : "Undo"}"><i data-lucide="undo-2" class="w-5 h-5"></i></button>` : "";
   const swap = canScore ? `
@@ -2775,7 +2812,7 @@ function tvButtonsHTML(curIdx, total, showNav, canScore, showUndo, showVoice, ha
   const voice = showVoice ? `
     <button type="button" onclick="tvToggleVoice()" class="tv-btn" title="${STATE.lang === "zh-TW" ? (von ? "關閉播報" : "開啟播報") : "Voice"}" aria-label="voice"><i data-lucide="${von ? "volume-2" : "volume-x"}" class="w-5 h-5"></i></button>` : "";
   return `<span class="tv-btns">${voice}${undo}${swap}
-${canScore ? `<button type="button" onclick="tvFinish()" class="tv-btn" title="${STATE.lang === "zh-TW" ? "完賽" : "Finish"}" aria-label="${STATE.lang === "zh-TW" ? "完賽" : "Finish"}"><i data-lucide="check" class="w-5 h-5"></i></button>` : hasNext ? `<button type="button" onclick="tvNext()" class="tv-btn" title="${STATE.lang === "zh-TW" ? "下一局" : "Next game"}" aria-label="${STATE.lang === "zh-TW" ? "下一局" : "Next game"}"><i data-lucide="arrow-right" class="w-5 h-5"></i></button>` : ""}
+${canScore ? `<button type="button" onclick="tvFinish()" class="tv-btn" title="${STATE.lang === "zh-TW" ? "完賽" : "Finish"}" aria-label="${STATE.lang === "zh-TW" ? "完賽" : "Finish"}"><i data-lucide="check" class="w-5 h-5"></i></button>` : isLocal ? `<button type="button" onclick="tvNewGame()" class="tv-btn" title="${STATE.lang === "zh-TW" ? "再來一局" : "New game"}" aria-label="${STATE.lang === "zh-TW" ? "再來一局" : "New game"}"><i data-lucide="rotate-ccw" class="w-5 h-5"></i></button>` : hasNext ? `<button type="button" onclick="tvNext()" class="tv-btn" title="${STATE.lang === "zh-TW" ? "下一局" : "Next game"}" aria-label="${STATE.lang === "zh-TW" ? "下一局" : "Next game"}"><i data-lucide="arrow-right" class="w-5 h-5"></i></button>` : ""}
     <button type="button" onclick="closeTvScreen()" class="tv-btn" title="Close"><i data-lucide="x" class="w-5 h-5"></i></button>
   </span>`;
 }
