@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-83";
+import { escapeHTML, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-86";
 
 // 產生不重複的賽事代碼：建立前先確認代碼沒人用過，避免覆蓋既有賽事
 async function generateUniqueTournamentId() {
@@ -35,7 +35,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-83";
+} from "./scheduler.js?v=20261212-86";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -52,7 +52,7 @@ import {
   addMyTournamentId,
   addCreatedTournamentId,
   openClubSpace
-} from "./globals.js?v=20261212-83";
+} from "./globals.js?v=20261212-86";
 
 const AUTO_GEN_HINT = {
   zh: { rotating: "產生「臨打」名額，成績不計入社團總戰績。",
@@ -129,6 +129,55 @@ const isTransientPlayer = (name) => {
       lucide.createIcons();
     }
     window.setCreateEntryType = setCreateEntryType;
+
+    // ---- 快速計分（首頁／社團頁右上角「計分」）：只存在這支手機，不留紀錄 ----
+    function openQuickScore() {
+      const m = document.getElementById("modal-quick-score");
+      if (!m) return;
+      try {
+        const last = JSON.parse(localStorage.getItem("pb_quick_names") || "null");
+        if (last && !document.getElementById("qs-b1").value) {
+          ["b1", "b2", "r1", "r2"].forEach(k => { const el = document.getElementById("qs-" + k); if (el) el.value = last[k] || ""; });
+        }
+      } catch (e) { /* 沒有上次的名字就空白 */ }
+      setQuickType(document.getElementById("btn-qs-singles")?.dataset.on === "1" ? "singles" : "doubles");
+      m.classList.remove("hidden");
+      if (window.lucide) lucide.createIcons({ root: m });
+    }
+    window.openQuickScore = openQuickScore;
+    function closeQuickScore() { document.getElementById("modal-quick-score")?.classList.add("hidden"); }
+    window.closeQuickScore = closeQuickScore;
+
+    function setQuickType(type) {
+      const single = type === "singles";
+      const on = "px-2.5 py-1 rounded-lg transition-all font-bold bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm";
+      const off = "px-2.5 py-1 rounded-lg transition-all font-semibold text-stone-500 dark:text-slate-400";
+      const bD = document.getElementById("btn-qs-doubles"), bS = document.getElementById("btn-qs-singles");
+      if (bD) bD.className = single ? off : on;
+      if (bS) { bS.className = single ? on : off; bS.dataset.on = single ? "1" : "0"; }
+      ["qs-b2", "qs-r2"].forEach(id => document.getElementById(id)?.classList.toggle("hidden", single));
+      // 沒填名字時用 A B C D（雙打：藍 A B、紅 C D；單打：藍 A、紅 B）當預設，直接顯示在欄位裡
+      const ph = single ? { "qs-b1": "A", "qs-r1": "B" } : { "qs-b1": "A", "qs-b2": "B", "qs-r1": "C", "qs-r2": "D" };
+      Object.keys(ph).forEach(id => { const el = document.getElementById(id); if (el) el.placeholder = ph[id]; });
+    }
+    window.setQuickType = setQuickType;
+
+    function submitQuickScore() {
+      const isZh = STATE.lang === "zh-TW";
+      const single = document.getElementById("btn-qs-singles")?.dataset.on === "1";
+      const v = id => (document.getElementById(id)?.value || "").trim();
+      const names = { b1: v("qs-b1"), b2: v("qs-b2"), r1: v("qs-r1"), r2: v("qs-r2") };
+      try { localStorage.setItem("pb_quick_names", JSON.stringify(names)); } catch (e) { /* 存不了就算了 */ }
+      // 沒填的用 A B C D；同隊兩人填一樣的名字時，後面加 2 避免重複
+      const fix = (a, b) => (a && a === b ? b + " 2" : b);
+      const blue = single ? [names.b1 || "A"] : [names.b1 || "A", names.b2 || "B"];
+      const red = single ? [names.r1 || "B"] : [names.r1 || "C", names.r2 || "D"];
+      if (blue.length === 2) blue[1] = fix(blue[0], blue[1]);
+      if (red.length === 2) red[1] = fix(red[0], red[1]);
+      closeQuickScore();
+      if (typeof window.startQuickScore === "function") window.startQuickScore(blue, red);
+    }
+    window.submitQuickScore = submitQuickScore;
 
     function triggerCreateTournament(entryMode) {
       if (entryMode) setCreateEntryType(entryMode);
