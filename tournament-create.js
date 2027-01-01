@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-84";
+import { escapeHTML, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-85";
 
 // 產生不重複的賽事代碼：建立前先確認代碼沒人用過，避免覆蓋既有賽事
 async function generateUniqueTournamentId() {
@@ -35,7 +35,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-84";
+} from "./scheduler.js?v=20261212-85";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -52,7 +52,7 @@ import {
   addMyTournamentId,
   addCreatedTournamentId,
   openClubSpace
-} from "./globals.js?v=20261212-84";
+} from "./globals.js?v=20261212-85";
 
 const AUTO_GEN_HINT = {
   zh: { rotating: "產生「臨打」名額，成績不計入社團總戰績。",
@@ -130,27 +130,23 @@ const isTransientPlayer = (name) => {
     }
     window.setCreateEntryType = setCreateEntryType;
 
-    // ---- 快速計分（建立賽事頁的「計分」）：只存在這支手機，不留紀錄 ----
-    function setCreateKind(kind) {
-      const isScore = kind === "score";
-      const on = "px-4 py-1.5 rounded-lg transition-all font-bold bg-white dark:bg-slate-700 text-emerald-600 dark:text-emerald-400 shadow-sm";
-      const off = "px-4 py-1.5 rounded-lg transition-all font-semibold text-stone-500 dark:text-slate-400";
-      const bS = document.getElementById("btn-kind-score"), bE = document.getElementById("btn-kind-event");
-      if (bS) bS.className = isScore ? on : off;
-      if (bE) bE.className = isScore ? off : on;
-      document.getElementById("quick-score-panel")?.classList.toggle("hidden", !isScore);
-      document.getElementById("form-create-tournament")?.classList.toggle("hidden", isScore);
-      if (isScore) {
-        try {
-          const last = JSON.parse(localStorage.getItem("pb_quick_names") || "null");
-          if (last && !document.getElementById("qs-b1").value) {
-            ["b1", "b2", "r1", "r2"].forEach(k => { const el = document.getElementById("qs-" + k); if (el) el.value = last[k] || ""; });
-          }
-        } catch (e) { /* 沒有上次的名字就空白 */ }
-        setQuickType(document.getElementById("btn-qs-singles")?.dataset.on === "1" ? "singles" : "doubles");
-      }
+    // ---- 快速計分（首頁／社團頁右上角「計分」）：只存在這支手機，不留紀錄 ----
+    function openQuickScore() {
+      const m = document.getElementById("modal-quick-score");
+      if (!m) return;
+      try {
+        const last = JSON.parse(localStorage.getItem("pb_quick_names") || "null");
+        if (last && !document.getElementById("qs-b1").value) {
+          ["b1", "b2", "r1", "r2"].forEach(k => { const el = document.getElementById("qs-" + k); if (el) el.value = last[k] || ""; });
+        }
+      } catch (e) { /* 沒有上次的名字就空白 */ }
+      setQuickType(document.getElementById("btn-qs-singles")?.dataset.on === "1" ? "singles" : "doubles");
+      m.classList.remove("hidden");
+      if (window.lucide) lucide.createIcons({ root: m });
     }
-    window.setCreateKind = setCreateKind;
+    window.openQuickScore = openQuickScore;
+    function closeQuickScore() { document.getElementById("modal-quick-score")?.classList.add("hidden"); }
+    window.closeQuickScore = closeQuickScore;
 
     function setQuickType(type) {
       const single = type === "singles";
@@ -178,6 +174,7 @@ const isTransientPlayer = (name) => {
       const red = single ? [names.r1 || (isZh ? "紅隊" : "Red")] : [names.r1 || (isZh ? "紅 1" : "Red 1"), names.r2 || (isZh ? "紅 2" : "Red 2")];
       if (blue.length === 2) blue[1] = fix(blue[0], blue[1]);
       if (red.length === 2) red[1] = fix(red[0], red[1]);
+      closeQuickScore();
       if (typeof window.startQuickScore === "function") window.startQuickScore(blue, red);
     }
     window.submitQuickScore = submitQuickScore;
