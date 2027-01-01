@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-86";
+} from "./utils.js?v=20261212-87";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-86";
+} from "./scheduler.js?v=20261212-87";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-86";
+} from "./globals.js?v=20261212-87";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2259,7 +2259,7 @@ async function tvFinish() {
   m.blueScore = bs; m.redScore = rs; m.completed = true; m.voided = false; m.sc = null;
   qSave(tObj);
   renderTvScreen();
-  showToast(isZh ? "本局完賽" : "Game finished", "success");
+  if (!tObj.local) showToast(isZh ? "本局完賽" : "Game finished", "success");
   if (qDb()) {
     try {
       const base = `tournaments/${tObj.id}/matches/${idx}`;
@@ -2733,6 +2733,14 @@ function tvToggleVoice() {
 }
 window.tvToggleVoice = tvToggleVoice;
 
+// 快速計分左上角顯示目前的記法（不寫第幾局）
+function tvModeName(mode, isZh) {
+  if (mode === "rally") return isZh ? "落地得分" : "Rally";
+  if (mode === "sideout") return isZh ? "發球得分" : "Side-out";
+  if (mode === "tt") return isZh ? "乒乓" : "Table tennis";
+  return isZh ? "手動計分" : "Manual";
+}
+
 function renderTvScreen() {
   const root = document.getElementById("tv-screen");
   const tData = STATE.tournamentData;
@@ -2782,7 +2790,7 @@ function renderTvScreen() {
   const nxt = ms.find(m => !m.completed && m.id !== cur.id);
   const joinNames = team => (team || []).filter(Boolean).join(" & ");
   let nextText = "";
-  if (tData.local) nextText = cur.completed ? (isZh ? "按右上角 ↺ 再來一局" : "Tap ↺ for a new game") : "";
+  if (tData.local) nextText = "";
   else if (nxt) nextText = `${isZh ? "下一局" : "Next"}：${escapeHTML(joinNames(nxt.blue))}  vs  ${escapeHTML(joinNames(nxt.red))}`;
   else if (cur.completed) nextText = isZh ? "所有局數已完賽" : "All games finished";
   else nextText = isZh ? "最後一局" : "Last game";
@@ -2792,7 +2800,7 @@ function renderTvScreen() {
     <div class="tv-wrap${isV2 ? " tv-v2" : ""}${modeBar && !isV2 ? " tv-pre" : ""}">
       <div class="tv-top">
         <span class="tv-title">${escapeHTML(tData.name || "")}</span>
-        <span class="tv-game" onpointerdown="tvHoldStart()" onpointerup="tvHoldEnd()" onpointerleave="tvHoldEnd()" onpointercancel="tvHoldEnd()" oncontextmenu="return false">${isZh ? `第 ${Number(cur.id)} 局` : `Game ${Number(cur.id)}`}${cur.completed ? `<em>${isZh ? "本局結束" : "Final"}</em>` : ""}</span>
+        <span class="tv-game" onpointerdown="tvHoldStart()" onpointerup="tvHoldEnd()" onpointerleave="tvHoldEnd()" onpointercancel="tvHoldEnd()" oncontextmenu="return false">${tData.local ? tvModeName(mode, isZh) : `${isZh ? `第 ${Number(cur.id)} 局` : `Game ${Number(cur.id)}`}${cur.completed ? `<em>${isZh ? "本局結束" : "Final"}</em>` : ""}`}</span>
         ${tvButtonsHTML(curIdx, ms.length, true, canScore, isV2 && started, isV2, !!nxt, !!tData.local)}
       </div>
       ${modeBar}
