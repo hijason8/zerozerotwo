@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-91";
+} from "./utils.js?v=20261212-92";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-91";
+} from "./scheduler.js?v=20261212-92";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-91";
+} from "./globals.js?v=20261212-92";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2617,7 +2617,7 @@ function tvModeBarHTML(mode, isZh, sw, tg) {
   const main = seg(items.map(([k, t]) => `<button type="button" class="tv-mbtn${k === mode ? " on" : ""}" onclick="tvPickMode('${k}')">${t}</button>`));
   // 落地得分：得分後同隊要不要換位，直接兩顆並排（預設不換位）
   const swap = mode === "rally" ? seg([[0, isZh ? "不換位" : "Stay"], [1, isZh ? "換位" : "Swap"]].map(([v, t]) => `<button type="button" class="tv-mbtn${(sw ? 1 : 0) === v ? " on" : ""}" onclick="tvPickSwap(${v})">${t}</button>`), "tv-seg-sm") : "";
-  return main + swap;
+  return `<div class="tv-bars">${main}${swap}</div>`; // 橫放時兩條排同一行，直放放不下才換行
 }
 
 // 一隊的選手：兩人照球場站位排（各隊自己的左／右半場），發球的人名字前有綠點，兩人中間是互換圖示

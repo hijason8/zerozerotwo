@@ -478,3 +478,4 @@ textarea {
    支援 dvh（實際可見高度）的瀏覽器改用 dvh，不支援的維持 vh */
 #tv-screen { --vh: 1vh; }
 @supports (height: 1dvh) { #tv-screen { --vh: 1dvh; } }
+#tv-screen .tv-bars { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: calc(1 * var(--vh, 1vh)) 2vw; }
