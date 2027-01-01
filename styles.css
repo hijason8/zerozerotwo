@@ -469,3 +469,8 @@ textarea {
   #tv-screen .tv-side.done { padding-bottom: 1vh; }
   #tv-screen .tv-next { font-size: clamp(13px, 2.4vh, 30px); }
 }
+/* 記法列（手動／落地得分／發球得分、11／15／21、不換位／換位）：精簡的分段按鈕，不是三顆大框 */
+#tv-screen .tv-modes.tv-seg { display: flex; gap: 0; align-self: center; padding: .4vh; border: 1px solid rgba(255,255,255,.22); border-radius: 1.6vh; background: rgba(255,255,255,.04); }
+#tv-screen .tv-seg .tv-mbtn { flex: none; border: 0; border-radius: 1.2vh; padding: .9vh 3.2vw; font-size: clamp(13px, 2.6vh, 26px); font-weight: 700; color: #cbd5e1; }
+#tv-screen .tv-seg .tv-mbtn.on { border: 0; background: rgba(245,158,11,.22); color: #fcd34d; }
+#tv-screen .tv-seg.tv-seg-sm .tv-mbtn { font-size: clamp(12px, 2.2vh, 22px); padding: .6vh 2.6vw; }
