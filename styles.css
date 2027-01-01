@@ -268,28 +268,28 @@ textarea {
 /* ===== 大螢幕（電視）模式 ===== */
 #tv-screen { position: fixed; inset: 0; z-index: 9000; background: #0b1220; color: #fff; overflow: hidden; }
 #tv-screen.hidden { display: none; }
-#tv-screen .tv-wrap { display: flex; flex-direction: column; height: 100%; padding: 2.5vh 3vw; box-sizing: border-box; gap: 2vh; }
-#tv-screen .tv-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 2vw; font-size: clamp(14px, 2.6vh, 30px); }
+#tv-screen .tv-wrap { display: flex; flex-direction: column; height: 100%; padding: calc(2.5 * var(--vh, 1vh)) 3vw; box-sizing: border-box; gap: calc(2 * var(--vh, 1vh)); }
+#tv-screen .tv-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 2vw; font-size: clamp(14px, calc(2.6 * var(--vh, 1vh)), 30px); }
 #tv-screen .tv-title { opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#tv-screen .tv-game { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; font-weight: 800; font-size: clamp(20px, 4.2vh, 56px); display: flex; align-items: baseline; gap: 1.2vw; white-space: nowrap; }
+#tv-screen .tv-game { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; font-weight: 800; font-size: clamp(20px, calc(4.2 * var(--vh, 1vh)), 56px); display: flex; align-items: baseline; gap: 1.2vw; white-space: nowrap; }
 #tv-screen .tv-game em { font-style: normal; font-size: .5em; font-weight: 700; color: #34d399; }
 #tv-screen .tv-btns { justify-self: end; display: flex; gap: 8px; opacity: .35; }
 #tv-screen .tv-btns:hover { opacity: 1; }
 #tv-screen .tv-btn { width: 40px; height: 40px; border-radius: 12px; border: 1px solid rgba(255,255,255,.25); background: transparent; color: #fff; display: flex; align-items: center; justify-content: center; }
 #tv-screen .tv-board { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 2vw; }
-#tv-screen .tv-side { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; border-radius: 3vh; border: 3px solid; min-width: 0; padding: 2vh 1vw; }
+#tv-screen .tv-side { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(2 * var(--vh, 1vh)); border-radius: calc(3 * var(--vh, 1vh)); border: 3px solid; min-width: 0; padding: calc(2 * var(--vh, 1vh)) 1vw; }
 #tv-screen .tv-side.blue { background: rgba(59,130,246,.2); border-color: rgba(96,165,250,.7); }
 #tv-screen .tv-side.red { background: rgba(244,63,94,.2); border-color: rgba(251,113,133,.7); }
-#tv-screen .tv-side.win.blue { box-shadow: 0 0 0 .8vh #3b82f6; }
-#tv-screen .tv-side.win.red { box-shadow: 0 0 0 .8vh #f43f5e; }
-#tv-screen .tv-names { font-weight: 800; text-align: center; font-size: clamp(22px, 6vh, 84px); line-height: 1.15; word-break: break-word; }
-#tv-screen .tv-score { font-family: "Outfit", Inter, sans-serif; font-weight: 900; line-height: 1; font-size: clamp(100px, 40vh, 560px); font-variant-numeric: tabular-nums; }
-#tv-screen .tv-win { font-weight: 900; font-size: clamp(14px, 3vh, 36px); padding: .3em .8em; border-radius: 999px; background: #fff; color: #0b1220; }
-#tv-screen .tv-next { text-align: center; font-weight: 700; opacity: .85; font-size: clamp(16px, 3.4vh, 44px); white-space: pre; overflow: hidden; text-overflow: ellipsis; }
-#tv-screen .tv-empty { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 5vh; opacity: .6; }
+#tv-screen .tv-side.win.blue { box-shadow: 0 0 0 calc(.8 * var(--vh, 1vh)) #3b82f6; }
+#tv-screen .tv-side.win.red { box-shadow: 0 0 0 calc(.8 * var(--vh, 1vh)) #f43f5e; }
+#tv-screen .tv-names { font-weight: 800; text-align: center; font-size: clamp(22px, calc(6 * var(--vh, 1vh)), 84px); line-height: 1.15; word-break: break-word; }
+#tv-screen .tv-score { font-family: "Outfit", Inter, sans-serif; font-weight: 900; line-height: 1; font-size: clamp(100px, calc(40 * var(--vh, 1vh)), 560px); font-variant-numeric: tabular-nums; }
+#tv-screen .tv-win { font-weight: 900; font-size: clamp(14px, calc(3 * var(--vh, 1vh)), 36px); padding: .3em .8em; border-radius: 999px; background: #fff; color: #0b1220; }
+#tv-screen .tv-next { text-align: center; font-weight: 700; opacity: .85; font-size: clamp(16px, calc(3.4 * var(--vh, 1vh)), 44px); white-space: pre; overflow: hidden; text-overflow: ellipsis; }
+#tv-screen .tv-empty { flex: 1; display: flex; align-items: center; justify-content: center; font-size: calc(5 * var(--vh, 1vh)); opacity: .6; }
 @media (orientation: portrait) {
   #tv-screen .tv-board { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
-  #tv-screen .tv-score { font-size: clamp(80px, 24vh, 420px); }
+  #tv-screen .tv-score { font-size: clamp(80px, calc(24 * var(--vh, 1vh)), 420px); }
   #tv-screen .tv-top { grid-template-columns: 1fr auto; }
   #tv-screen .tv-title { display: none; }
 }
@@ -302,37 +302,37 @@ textarea {
 #tv-screen .tv-btns { opacity: .35; }
 #tv-screen.ctrl-on .tv-btns { opacity: 1; }
 #tv-screen .tv-step { display: flex; gap: 2vw; }
-#tv-screen .tv-cbtn { min-width: 14vh; height: 11vh; padding: 0 2vh; border-radius: 2vh; border: 2px solid rgba(255,255,255,.35); background: rgba(255,255,255,.1); color: #fff; font-weight: 900; font-size: clamp(22px, 5vh, 56px); display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+#tv-screen .tv-cbtn { min-width: calc(14 * var(--vh, 1vh)); height: calc(11 * var(--vh, 1vh)); padding: 0 calc(2 * var(--vh, 1vh)); border-radius: calc(2 * var(--vh, 1vh)); border: 2px solid rgba(255,255,255,.35); background: rgba(255,255,255,.1); color: #fff; font-weight: 900; font-size: clamp(22px, calc(5 * var(--vh, 1vh)), 56px); display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 #tv-screen .tv-cbtn:active { transform: scale(.96); }
 #tv-screen .tv-cbtn.plus { background: #fff; color: #0b1220; border-color: #fff; }
-#tv-screen .tv-cbtn.ghost { font-size: clamp(14px, 3vh, 30px); font-weight: 700; }
+#tv-screen .tv-cbtn.ghost { font-size: clamp(14px, calc(3 * var(--vh, 1vh)), 30px); font-weight: 700; }
 #tv-screen .tv-cbtn.finish { background: #10b981; border-color: #10b981; }
 #tv-screen .tv-mid { display: flex; justify-content: center; gap: 3vw; }
 #tv-screen .tv-hint { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; border-radius: 12px; background: #f59e0b; color: #0b1220; font-weight: 700; font-size: 14px; }
 #tv-screen .tv-hint button { border: 0; background: transparent; font-size: 18px; font-weight: 900; color: inherit; }
 @media (orientation: portrait) {
-  #tv-screen .tv-cbtn { height: 8vh; min-width: 18vw; }
+  #tv-screen .tv-cbtn { height: calc(8 * var(--vh, 1vh)); min-width: 18vw; }
 }
 /* 操作列浮在畫面上，不占版面（隱藏時不影響排版） */
 #tv-screen .tv-wrap { position: relative; }
-#tv-screen .tv-side .tv-step { position: absolute; left: 0; right: 0; bottom: 1.5vh; justify-content: center; }
-#tv-screen .tv-mid { position: absolute; left: 0; right: 0; bottom: 8vh; z-index: 2; }
-#tv-screen .tv-mid .tv-cbtn { box-shadow: 0 0 0 .6vh #0b1220; background-color: #1f2a44; }
+#tv-screen .tv-side .tv-step { position: absolute; left: 0; right: 0; bottom: calc(1.5 * var(--vh, 1vh)); justify-content: center; }
+#tv-screen .tv-mid { position: absolute; left: 0; right: 0; bottom: calc(8 * var(--vh, 1vh)); z-index: 2; }
+#tv-screen .tv-mid .tv-cbtn { box-shadow: 0 0 0 calc(.6 * var(--vh, 1vh)) #0b1220; background-color: #1f2a44; }
 #tv-screen .tv-mid .tv-cbtn.finish { background-color: #10b981; }
-#tv-screen .tv-side { padding-bottom: 14vh; }
+#tv-screen .tv-side { padding-bottom: calc(14 * var(--vh, 1vh)); }
 @media (orientation: portrait) {
-  #tv-screen .tv-wrap { gap: 1vh; padding: 1.5vh 3vw; }
-  #tv-screen .tv-board { gap: 1.2vh; }
-  #tv-screen .tv-side { gap: .5vh; padding: 1vh 1vw 11vh; overflow: hidden; }
-  #tv-screen .tv-names { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 3vw; font-size: clamp(18px, 3.6vh, 60px); }
-  #tv-screen .tv-score { font-size: clamp(70px, 17vh, 400px); }
-  #tv-screen .tv-mid { bottom: 5vh; }
+  #tv-screen .tv-wrap { gap: calc(1 * var(--vh, 1vh)); padding: calc(1.5 * var(--vh, 1vh)) 3vw; }
+  #tv-screen .tv-board { gap: calc(1.2 * var(--vh, 1vh)); }
+  #tv-screen .tv-side { gap: calc(.5 * var(--vh, 1vh)); padding: calc(1 * var(--vh, 1vh)) 1vw calc(11 * var(--vh, 1vh)); overflow: hidden; }
+  #tv-screen .tv-names { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 3vw; font-size: clamp(18px, calc(3.6 * var(--vh, 1vh)), 60px); }
+  #tv-screen .tv-score { font-size: clamp(70px, calc(17 * var(--vh, 1vh)), 400px); }
+  #tv-screen .tv-mid { bottom: calc(5 * var(--vh, 1vh)); }
 }
 /* 操作列與「下一局」同一行：操作時蓋過那行字，不跟比分下面的按鈕打架 */
-#tv-screen .tv-next { min-height: 10vh; display: flex; align-items: center; justify-content: center; transition: opacity .2s; }
+#tv-screen .tv-next { min-height: calc(10 * var(--vh, 1vh)); display: flex; align-items: center; justify-content: center; transition: opacity .2s; }
 #tv-screen.ctrl-on .tv-next { opacity: 0; }
-#tv-screen .tv-mid { bottom: 1vh !important; align-items: center; }
-#tv-screen .tv-cbtn.ghost, #tv-screen .tv-cbtn.finish { height: 8vh; }
+#tv-screen .tv-mid { bottom: calc(1 * var(--vh, 1vh)) !important; align-items: center; }
+#tv-screen .tv-cbtn.ghost, #tv-screen .tv-cbtn.finish { height: calc(8 * var(--vh, 1vh)); }
 
 /* 操作按鈕一律直接顯示（不用先點畫面） */
 #tv-screen .tv-ctrl { opacity: 1 !important; pointer-events: auto !important; }
@@ -341,7 +341,7 @@ textarea {
 #tv-screen .tv-btn.finish { background: #10b981; border-color: #10b981; }
 #tv-screen .tv-btn { border-color: rgba(255,255,255,.4); background: rgba(255,255,255,.08); }
 #tv-screen .tv-btn.finish { background: #10b981; border-color: #10b981; }
-#tv-screen .tv-side { padding-bottom: 14vh; }
+#tv-screen .tv-side { padding-bottom: calc(14 * var(--vh, 1vh)); }
 
 /* 手機直拿：整頁「請轉橫」 */
 
@@ -354,40 +354,40 @@ textarea {
 
 /* ===== 大螢幕：落地得分／發球得分（tv-v2）與開場選記法 ===== */
 #tv-screen .tv-modes { display: flex; gap: 1.2vw; }
-#tv-screen .tv-mbtn { flex: 1; min-width: 0; border: 1px solid rgba(255,255,255,.35); border-radius: 1.6vh; background: transparent; color: #cbd5e1; font-weight: 700; font-size: clamp(14px, 3vh, 30px); padding: 1.2vh 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#tv-screen .tv-opt { display: flex; justify-content: center; margin-top: 1vh; }
-#tv-screen .tv-optbtn { display: inline-flex; align-items: center; gap: 1vw; border: 1px solid rgba(255,255,255,.35); border-radius: 1.4vh; background: transparent; color: #cbd5e1; font-weight: 700; font-size: clamp(13px, 2.6vh, 26px); padding: .8vh 2vw; }
+#tv-screen .tv-mbtn { flex: 1; min-width: 0; border: 1px solid rgba(255,255,255,.35); border-radius: calc(1.6 * var(--vh, 1vh)); background: transparent; color: #cbd5e1; font-weight: 700; font-size: clamp(14px, calc(3 * var(--vh, 1vh)), 30px); padding: calc(1.2 * var(--vh, 1vh)) 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tv-screen .tv-opt { display: flex; justify-content: center; margin-top: calc(1 * var(--vh, 1vh)); }
+#tv-screen .tv-optbtn { display: inline-flex; align-items: center; gap: 1vw; border: 1px solid rgba(255,255,255,.35); border-radius: calc(1.4 * var(--vh, 1vh)); background: transparent; color: #cbd5e1; font-weight: 700; font-size: clamp(13px, calc(2.6 * var(--vh, 1vh)), 26px); padding: calc(.8 * var(--vh, 1vh)) 2vw; }
 #tv-screen .tv-optbtn b { color: #fcd34d; }
-#tv-screen .tv-optlist { margin-top: 1vh; }
+#tv-screen .tv-optlist { margin-top: calc(1 * var(--vh, 1vh)); }
 #tv-screen .tv-mbtn.on { border: 2px solid #f59e0b; background: rgba(245,158,11,.15); color: #fcd34d; }
 #tv-screen .tv-v2 .tv-board { grid-template-columns: 1fr auto 1fr; gap: 0; }
 #tv-screen .tv-v2 .tv-net { border-left: 3px dashed rgba(255,255,255,.55); margin: 0 1.2vw; }
-#tv-screen .tv-v2 .tv-side { flex-direction: row; justify-content: center; align-items: stretch; gap: 1.2vw; padding: 2vh 1vw; }
+#tv-screen .tv-v2 .tv-side { flex-direction: row; justify-content: center; align-items: stretch; gap: 1.2vw; padding: calc(2 * var(--vh, 1vh)) 1vw; }
 #tv-screen .tv-v2 .tv-side.second { flex-direction: row-reverse; }
-#tv-screen .tv-v2 .tv-pls { width: 24%; flex: none; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.5vh; }
-#tv-screen .tv-v2 .tv-pn { max-width: 100%; text-align: center; font-weight: 800; font-size: clamp(14px, 3.8vh, 48px); line-height: 1.2; }
+#tv-screen .tv-v2 .tv-pls { width: 24%; flex: none; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(1.5 * var(--vh, 1vh)); }
+#tv-screen .tv-v2 .tv-pn { max-width: 100%; text-align: center; font-weight: 800; font-size: clamp(14px, calc(3.8 * var(--vh, 1vh)), 48px); line-height: 1.2; }
 #tv-screen .tv-dot { flex: none; width: .6em; height: .6em; border-radius: 50%; background: #22c55e; }
 #tv-screen .tv-dot.off { visibility: hidden; }
 #tv-screen .tv-v2 .tv-pn { display: flex; align-items: center; gap: .35em; width: 100%; }
 #tv-screen .tv-v2 .tv-pt { flex: 1; min-width: 0; text-align: left; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
-#tv-screen .tv-swp { flex: none; width: 4.6vh; height: 4.6vh; min-width: 30px; min-height: 30px; border-radius: 999px; border: 1px solid rgba(255,255,255,.45); background: rgba(255,255,255,.08); color: #fff; display: flex; align-items: center; justify-content: center; }
-#tv-screen .tv-v2 .tv-mid2 { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 1.5vh; }
-#tv-screen .tv-v2 .tv-score { font-size: clamp(70px, 30vh, 420px); }
+#tv-screen .tv-swp { flex: none; width: calc(4.6 * var(--vh, 1vh)); height: calc(4.6 * var(--vh, 1vh)); min-width: 30px; min-height: 30px; border-radius: 999px; border: 1px solid rgba(255,255,255,.45); background: rgba(255,255,255,.08); color: #fff; display: flex; align-items: center; justify-content: center; }
+#tv-screen .tv-v2 .tv-mid2 { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: calc(1.5 * var(--vh, 1vh)); }
+#tv-screen .tv-v2 .tv-score { font-size: clamp(70px, calc(30 * var(--vh, 1vh)), 420px); }
 #tv-screen .tv-acts { display: flex; gap: 1vw; width: 100%; }
-#tv-screen .tv-abtn { min-width: 0; border: 2px solid rgba(255,255,255,.5); border-radius: 1.6vh; background: transparent; color: #fff; font-weight: 800; font-size: clamp(14px, 3.2vh, 34px); padding: 1.6vh 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tv-screen .tv-abtn { min-width: 0; border: 2px solid rgba(255,255,255,.5); border-radius: calc(1.6 * var(--vh, 1vh)); background: transparent; color: #fff; font-weight: 800; font-size: clamp(14px, calc(3.2 * var(--vh, 1vh)), 34px); padding: calc(1.6 * var(--vh, 1vh)) 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #tv-screen .tv-abtn.main { flex: 1; background: #fff; color: #0b1220; border-color: #fff; }
 #tv-screen .tv-abtn.undo { flex: 1; }
 #tv-screen .tv-abtn:active, #tv-screen .tv-swp:active, #tv-screen .tv-mbtn:active { transform: scale(.96); }
-#tv-screen .tv-call { text-align: center; font-weight: 900; font-size: clamp(22px, 7vh, 90px); letter-spacing: .08em; white-space: nowrap; line-height: 1; font-variant-numeric: tabular-nums; }
+#tv-screen .tv-call { text-align: center; font-weight: 900; font-size: clamp(22px, calc(7 * var(--vh, 1vh)), 90px); letter-spacing: .08em; white-space: nowrap; line-height: 1; font-variant-numeric: tabular-nums; }
 @media (orientation: portrait) {
   #tv-screen .tv-v2 .tv-board { grid-template-columns: 1fr; grid-template-rows: 1fr auto 1fr; }
-  #tv-screen .tv-v2 .tv-net { border-left: 0; border-top: 3px dashed rgba(255,255,255,.55); margin: .8vh 1vw; }
-  #tv-screen .tv-v2 .tv-side, #tv-screen .tv-v2 .tv-side.second { flex-direction: column; gap: .8vh; padding: 1vh 2vw; }
+  #tv-screen .tv-v2 .tv-net { border-left: 0; border-top: 3px dashed rgba(255,255,255,.55); margin: calc(.8 * var(--vh, 1vh)) 1vw; }
+  #tv-screen .tv-v2 .tv-side, #tv-screen .tv-v2 .tv-side.second { flex-direction: column; gap: calc(.8 * var(--vh, 1vh)); padding: calc(1 * var(--vh, 1vh)) 2vw; }
   #tv-screen .tv-v2 .tv-pls { width: 100%; flex-direction: row; justify-content: space-around; gap: 2vw; }
-  #tv-screen .tv-v2 .tv-pn { flex: 1; width: auto; min-width: 0; justify-content: center; font-size: clamp(14px, 2.6vh, 36px); }
+  #tv-screen .tv-v2 .tv-pn { flex: 1; width: auto; min-width: 0; justify-content: center; font-size: clamp(14px, calc(2.6 * var(--vh, 1vh)), 36px); }
   #tv-screen .tv-v2 .tv-pt { flex: 0 1 auto; text-align: center; }
   #tv-screen .tv-v2 .tv-mid2 { width: 100%; }
-  #tv-screen .tv-v2 .tv-score { font-size: clamp(56px, 15vh, 260px); }
+  #tv-screen .tv-v2 .tv-score { font-size: clamp(56px, calc(15 * var(--vh, 1vh)), 260px); }
 }
 /* 下一局那行：太長時右邊用「…」，不要左右兩邊一起被切掉 */
 #tv-screen .tv-next { display: block; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -396,7 +396,7 @@ textarea {
 #tv-screen .tv-names > div { max-width: 100%; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; word-break: break-all; }
 @media (orientation: portrait) {
   #tv-screen .tv-names { flex-wrap: nowrap; width: 100%; }
-  #tv-screen .tv-names > div { flex: 1 1 0; min-width: 0; font-size: clamp(16px, 3vh, 44px); }
+  #tv-screen .tv-names > div { flex: 1 1 0; min-width: 0; font-size: clamp(16px, calc(3 * var(--vh, 1vh)), 44px); }
 }
 
 /* 微調：大分數在版面中央（不貼上緣）、得分／失分兩顆一樣大、名字靠右那隊文字靠右 */
@@ -410,15 +410,15 @@ textarea {
 #tv-screen .tv-wrap {
   padding-left: max(3vw, env(safe-area-inset-left, 0px));
   padding-right: max(3vw, env(safe-area-inset-right, 0px));
-  padding-top: max(2.5vh, env(safe-area-inset-top, 0px));
-  padding-bottom: max(2.5vh, env(safe-area-inset-bottom, 0px));
+  padding-top: max(calc(2.5 * var(--vh, 1vh)), env(safe-area-inset-top, 0px));
+  padding-bottom: max(calc(2.5 * var(--vh, 1vh)), env(safe-area-inset-bottom, 0px));
 }
 @media (orientation: portrait) {
   #tv-screen .tv-wrap {
     padding-left: max(3vw, env(safe-area-inset-left, 0px));
     padding-right: max(3vw, env(safe-area-inset-right, 0px));
-    padding-top: max(1.5vh, env(safe-area-inset-top, 0px));
-    padding-bottom: max(1.5vh, env(safe-area-inset-bottom, 0px));
+    padding-top: max(calc(1.5 * var(--vh, 1vh)), env(safe-area-inset-top, 0px));
+    padding-bottom: max(calc(1.5 * var(--vh, 1vh)), env(safe-area-inset-bottom, 0px));
   }
 }
 
@@ -426,31 +426,31 @@ textarea {
 #tv-screen .tv-v2 .tv-board, #tv-screen .tv-v2 .tv-side, #tv-screen .tv-v2 .tv-mid2 { min-height: 0; }
 @media (orientation: portrait) {
   #tv-screen .tv-v2 .tv-board { grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr); }
-  #tv-screen .tv-v2 .tv-side, #tv-screen .tv-v2 .tv-side.second { justify-content: flex-start; gap: .4vh; padding: .8vh 2vw; }
-  #tv-screen .tv-v2 .tv-swp { width: 4vh; height: 4vh; min-width: 28px; min-height: 28px; }
-  #tv-screen .tv-v2 .tv-mid2 { flex: 1 1 0; gap: .6vh; }
-  #tv-screen .tv-v2 .tv-score { font-size: clamp(44px, 11vh, 200px); line-height: 1; }
-  #tv-screen .tv-v2 .tv-abtn { padding: 1.1vh 0; font-size: clamp(14px, 2.8vh, 30px); }
-  #tv-screen .tv-v2 .tv-call { font-size: clamp(20px, 5.5vh, 72px); }
-  #tv-screen .tv-v2 .tv-next { font-size: clamp(13px, 2.4vh, 30px); }
-  #tv-screen .tv-v2 .tv-wrap, #tv-screen .tv-wrap.tv-v2 { gap: .8vh; }
+  #tv-screen .tv-v2 .tv-side, #tv-screen .tv-v2 .tv-side.second { justify-content: flex-start; gap: calc(.4 * var(--vh, 1vh)); padding: calc(.8 * var(--vh, 1vh)) 2vw; }
+  #tv-screen .tv-v2 .tv-swp { width: calc(4 * var(--vh, 1vh)); height: calc(4 * var(--vh, 1vh)); min-width: 28px; min-height: 28px; }
+  #tv-screen .tv-v2 .tv-mid2 { flex: 1 1 0; gap: calc(.6 * var(--vh, 1vh)); }
+  #tv-screen .tv-v2 .tv-score { font-size: clamp(44px, calc(11 * var(--vh, 1vh)), 200px); line-height: 1; }
+  #tv-screen .tv-v2 .tv-abtn { padding: calc(1.1 * var(--vh, 1vh)) 0; font-size: clamp(14px, calc(2.8 * var(--vh, 1vh)), 30px); }
+  #tv-screen .tv-v2 .tv-call { font-size: clamp(20px, calc(5.5 * var(--vh, 1vh)), 72px); }
+  #tv-screen .tv-v2 .tv-next { font-size: clamp(13px, calc(2.4 * var(--vh, 1vh)), 30px); }
+  #tv-screen .tv-v2 .tv-wrap, #tv-screen .tv-wrap.tv-v2 { gap: calc(.8 * var(--vh, 1vh)); }
 }
 
 /* 手動版面（0 比 0 時上面多一排記法按鈕，高度變少）：面板不准撐出畫面，分數與名字跟著縮 */
 #tv-screen .tv-wrap:not(.tv-v2) .tv-board { grid-template-rows: minmax(0, 1fr); }
 #tv-screen .tv-wrap:not(.tv-v2) .tv-side { min-height: 0; overflow: hidden; }
-#tv-screen .tv-wrap.tv-pre .tv-score { font-size: clamp(56px, 27vh, 420px); }
-#tv-screen .tv-wrap.tv-pre .tv-names { font-size: clamp(18px, 4.6vh, 64px); }
-#tv-screen .tv-wrap.tv-pre .tv-side { padding-bottom: 12vh; gap: 1vh; }
+#tv-screen .tv-wrap.tv-pre .tv-score { font-size: clamp(56px, calc(27 * var(--vh, 1vh)), 420px); }
+#tv-screen .tv-wrap.tv-pre .tv-names { font-size: clamp(18px, calc(4.6 * var(--vh, 1vh)), 64px); }
+#tv-screen .tv-wrap.tv-pre .tv-side { padding-bottom: calc(12 * var(--vh, 1vh)); gap: calc(1 * var(--vh, 1vh)); }
 @media (orientation: portrait) {
   #tv-screen .tv-wrap:not(.tv-v2) .tv-board { grid-template-rows: minmax(0, 1fr) minmax(0, 1fr); }
-  #tv-screen .tv-wrap.tv-pre .tv-score { font-size: clamp(48px, 13vh, 300px); }
-  #tv-screen .tv-wrap.tv-pre .tv-side { padding-bottom: 10vh; }
+  #tv-screen .tv-wrap.tv-pre .tv-score { font-size: clamp(48px, calc(13 * var(--vh, 1vh)), 300px); }
+  #tv-screen .tv-wrap.tv-pre .tv-side { padding-bottom: calc(10 * var(--vh, 1vh)); }
 }
 
 /* 乒乓記法切換成功時，記法按鈕列閃一圈琥珀色光 */
-@keyframes tvflash { 0% { box-shadow: 0 0 0 0 rgba(245,158,11,.9); } 100% { box-shadow: 0 0 0 2.4vh rgba(245,158,11,0); } }
-#tv-screen .tv-modes.tv-flash { animation: tvflash .8s ease-out; border-radius: 1.6vh; }
+@keyframes tvflash { 0% { box-shadow: 0 0 0 0 rgba(245,158,11,.9); } 100% { box-shadow: 0 0 0 calc(2.4 * var(--vh, 1vh)) rgba(245,158,11,0); } }
+#tv-screen .tv-modes.tv-flash { animation: tvflash .8s ease-out; border-radius: calc(1.6 * var(--vh, 1vh)); }
 
 /* 切換乒乓記法的浮誇特效：全螢幕閃光（約 3.5 秒、閃兩波）＋五圈光環＋中間大字 */
 #tv-screen .tv-fx { position: absolute; inset: 0; z-index: 50; pointer-events: none; display: flex; align-items: center; justify-content: center; overflow: hidden; animation: tvfxbg 3.5s ease-out forwards; }
@@ -464,13 +464,26 @@ textarea {
 @keyframes tvring { 0% { transform: scale(.3); opacity: .95; } 100% { transform: scale(8); opacity: 0; } }
 @keyframes tvpop { 0% { transform: scale(.2) rotate(-8deg); opacity: 0; } 10% { transform: scale(1.2) rotate(2deg); opacity: 1; } 18% { transform: scale(1) rotate(0); } 85% { opacity: 1; transform: scale(1.04); } 100% { transform: scale(1.15); opacity: 0; } }
 /* 本局結束：沒有 −1／+1 鈕，不用留底部空間，避免比分＋WIN 太高把隊員名字擠出框外；直放時「下一局」字縮小免得被截斷 */
-#tv-screen .tv-side.done { padding-bottom: 2vh; }
+#tv-screen .tv-side.done { padding-bottom: calc(2 * var(--vh, 1vh)); }
 @media (orientation: portrait) {
-  #tv-screen .tv-side.done { padding-bottom: 1vh; }
-  #tv-screen .tv-next { font-size: clamp(13px, 2.4vh, 30px); }
+  #tv-screen .tv-side.done { padding-bottom: calc(1 * var(--vh, 1vh)); }
+  #tv-screen .tv-next { font-size: clamp(13px, calc(2.4 * var(--vh, 1vh)), 30px); }
 }
 /* 記法列（手動／落地得分／發球得分、11／15／21、不換位／換位）：精簡的分段按鈕，不是三顆大框 */
-#tv-screen .tv-modes.tv-seg { display: flex; gap: 0; align-self: center; padding: .4vh; border: 1px solid rgba(255,255,255,.22); border-radius: 1.6vh; background: rgba(255,255,255,.04); }
-#tv-screen .tv-seg .tv-mbtn { flex: none; border: 0; border-radius: 1.2vh; padding: .9vh 3.2vw; font-size: clamp(13px, 2.6vh, 26px); font-weight: 700; color: #cbd5e1; }
+#tv-screen .tv-modes.tv-seg { display: flex; gap: 0; align-self: center; padding: calc(.4 * var(--vh, 1vh)); border: 1px solid rgba(255,255,255,.22); border-radius: calc(1.6 * var(--vh, 1vh)); background: rgba(255,255,255,.04); }
+#tv-screen .tv-seg .tv-mbtn { flex: none; border: 0; border-radius: calc(1.2 * var(--vh, 1vh)); padding: calc(.9 * var(--vh, 1vh)) 3.2vw; font-size: clamp(13px, calc(2.6 * var(--vh, 1vh)), 26px); font-weight: 700; color: #cbd5e1; }
 #tv-screen .tv-seg .tv-mbtn.on { border: 0; background: rgba(245,158,11,.22); color: #fcd34d; }
-#tv-screen .tv-seg.tv-seg-sm .tv-mbtn { font-size: clamp(12px, 2.2vh, 22px); padding: .6vh 2.6vw; }
+#tv-screen .tv-seg.tv-seg-sm .tv-mbtn { font-size: clamp(12px, calc(2.2 * var(--vh, 1vh)), 22px); padding: calc(.6 * var(--vh, 1vh)) 2.6vw; }
+/* iPhone Safari 的 vh 是「工具列收起來」時的高度，網址列／下方工具列顯示時畫面實際比較矮，用 vh 算的比分、名字會撐出框外被切掉。
+   支援 dvh（實際可見高度）的瀏覽器改用 dvh，不支援的維持 vh */
+#tv-screen { --vh: 1vh; }
+@supports (height: 1dvh) { #tv-screen { --vh: 1dvh; } }
+#tv-screen .tv-bars { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: calc(1 * var(--vh, 1vh)) 2vw; }
+/* 手動也用場地排版：−1 與 +1 一樣大；本局結束的 WIN 放在比分下面置中 */
+#tv-screen .tv-acts .tv-abtn.undo { flex: 1; }
+#tv-screen .tv-acts .tv-win { margin: 0 auto; }
+/* 記法列永遠同一行（不換行），字級固定（不因有沒有「不換位｜換位」而變），下面的版面切換記法時不會跳動 */
+#tv-screen .tv-bars { flex-wrap: nowrap; }
+#tv-screen .tv-bars .tv-seg { flex: none; }
+#tv-screen .tv-bars .tv-mbtn { line-height: 1.3; font-size: clamp(12px, min(calc(2.6 * var(--vh, 1vh)), 3.6vw), 26px); padding: calc(.9 * var(--vh, 1vh)) 2.2vw; }
+#tv-screen .tv-bars .tv-seg-sm .tv-mbtn { line-height: 1.3; font-size: clamp(11px, min(calc(2.2 * var(--vh, 1vh)), 3.3vw), 22px); padding: calc(.6 * var(--vh, 1vh)) 2vw; }
