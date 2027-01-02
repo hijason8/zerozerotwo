@@ -13,7 +13,7 @@ import {
   startAt,
   equalTo
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, escapeJsAttr, safeSetLocal } from "./utils.js?v=20261212-95";
+import { escapeHTML, escapeJsAttr, safeSetLocal } from "./utils.js?v=20261212-96";
 
 import {
   STATE,
@@ -25,7 +25,7 @@ import {
   getAllUniqueClubs,
   populateNavClubSelect,
   populateCreateClubSelect
-} from "./globals.js?v=20261212-95";
+} from "./globals.js?v=20261212-96";
 
 
 // 首頁／比賽中／等待報名只需要近期賽事：最近 30 天建立的（進行中、報名中），
@@ -507,7 +507,7 @@ export async function deleteTournament(id, skipConfirm = false) {
   const isLivePageVisible = !document.getElementById("page-live")?.classList.contains("hidden");
   if (isLivePageVisible || STATE.currentPage === "live" || STATE.currentTournamentId === id) {
     STATE.currentTournamentId = null;
-    if (typeof window.navigateTo === "function") window.navigateTo(STATE.lineUserId ? "activities" : "hub");
+    if (typeof window.navigateTo === "function") window.navigateTo("hub");
   } else {
     displayHubTournamentsList(STATE.allTournamentsCache);
     renderHubTournaments();

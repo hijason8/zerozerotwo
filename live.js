@@ -20,7 +20,7 @@ import {
   parseTournamentDate,
   formatTournamentDate,
   extractPlayerNames
-} from "./utils.js?v=20261212-95";
+} from "./utils.js?v=20261212-96";
 import {
   getFullRoundRobinGames,
   generateSinglesSchedule,
@@ -28,7 +28,7 @@ import {
   getValidTotalGames,
   getMaxTotalGames,
   generateRoundRobinSchedule
-} from "./scheduler.js?v=20261212-95";
+} from "./scheduler.js?v=20261212-96";
 
 import {
   STATE,
@@ -41,7 +41,7 @@ import {
   saveToLocalTournaments,
   addMyTournamentId,
   deleteTournament
-} from "./globals.js?v=20261212-95";
+} from "./globals.js?v=20261212-96";
 
 // PAGE D: LIVE TOURNAMENT CONTROLLER & REALTIME SYNC
 // ----------------------------------------------------
@@ -2049,7 +2049,7 @@ async function completeTournamentAndReturn() {
     }
   }
   saveToLocalTournaments(tData);
-  navigateTo(STATE.lineUserId ? "activities" : "hub");
+  navigateTo("hub");
 }
 window.completeTournamentAndReturn = completeTournamentAndReturn;
 

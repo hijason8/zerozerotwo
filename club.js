@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-95";
+import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-96";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -26,7 +26,7 @@ import {
   openLineLoginPromptModal,
   addUserClubToFirebase,
   populateCreateClubSelect
-} from "./globals.js?v=20261212-95";
+} from "./globals.js?v=20261212-96";
 
 const isTransientPlayer = (name) => {
   if (typeof window !== "undefined" && typeof window.isTransientPlayer === "function") {
@@ -428,7 +428,7 @@ const isTransientPlayer = (name) => {
       }
 
       // 4. 返回默認首頁（登入返回我的活動總表，未登入返回賽事大廳）
-      navigateTo(STATE.lineUserId ? "activities" : "hub");
+      navigateTo("hub");
     }
     window.removeMyClub = removeMyClub;
 

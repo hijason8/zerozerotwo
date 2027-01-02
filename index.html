@@ -155,7 +155,7 @@
   </script>
 
   <!-- Custom Stylesheet -->
-  <link rel="stylesheet" href="./styles.css?v=20261212-95" />
+  <link rel="stylesheet" href="./styles.css?v=20261212-96" />
   <!-- Tailwind CSS：預先產生好的樣式檔（設定在 tailwind.config.js，改了 class 後執行 ./build-css.sh）
        放在 styles.css 之後，維持與原本 CDN 版相同的樣式優先順序 -->
   <link rel="stylesheet" href="./tailwind.css?v=20261111-1" />
@@ -168,7 +168,7 @@
   <header class="sticky top-0 z-40 glass-nav border-b transition-colors">
     <div class="max-w-7xl mx-auto px-2.5 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-3">
       <!-- Logo & Title -->
-      <div class="flex items-center gap-2 sm:gap-2.5 cursor-pointer shrink-0" onclick="navigateTo('activities')">
+      <div class="flex items-center gap-2 sm:gap-2.5 cursor-pointer shrink-0" onclick="navigateTo('hub')">
         <div
           class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl card-inner border flex items-center justify-center text-emerald-600 dark:text-emerald-400 font-bold shadow-sm shrink-0">
           <i data-lucide="trophy" class="w-5 h-5 sm:w-5.5 sm:h-5.5"></i>
@@ -2276,7 +2276,7 @@
       limitToLast,
       runTransaction
     } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-    import { I18N } from "./i18n.js?v=20261212-95";
+    import { I18N } from "./i18n.js?v=20261212-96";
     window.I18N = I18N;
 
     function t(key) {
@@ -2298,14 +2298,14 @@
       safeGetLocalJSON,
       sha256,
       isTransientPlayer
-    } from "./utils.js?v=20261212-95";
-    import "./club.js?v=20261212-95";
-    import "./tournament-create.js?v=20261212-95";
-    import "./live.js?v=20261212-95";
-    import "./activities.js?v=20261212-95";
-    import "./hub.js?v=20261212-95";
-    import "./line.js?v=20261212-95";
-    import { applyLanguageUI } from "./i18n-ui.js?v=20261212-95";
+    } from "./utils.js?v=20261212-96";
+    import "./club.js?v=20261212-96";
+    import "./tournament-create.js?v=20261212-96";
+    import "./live.js?v=20261212-96";
+    import "./activities.js?v=20261212-96";
+    import "./hub.js?v=20261212-96";
+    import "./line.js?v=20261212-96";
+    import { applyLanguageUI } from "./i18n-ui.js?v=20261212-96";
 
     window.escapeHTML = escapeHTML;
     window.escapeHtml = escapeHTML;
@@ -2679,7 +2679,7 @@
       _resolvingClubCode = null;
       if (!clubName) {
         showToast(STATE.lang === "zh-TW" ? "找不到這個社團連結，可能已失效" : "Club link not found", "warning");
-        navigateTo(STATE.lineUserId ? "activities" : "hub", false);
+        navigateTo("hub", false);
         return;
       }
       if (!new URLSearchParams(window.location.search).has("liff.state")) {
@@ -2747,12 +2747,8 @@
       } else if (page === "history") {
         navigateTo("history", false);
       } else {
-        // 嚴格雙軌默認首頁：未登入訪客為賽事大廳 (hub)，已登入會員為比賽中/已報名 (activities)
-        if (STATE.lineUserId) {
-          navigateTo("activities", false);
-        } else {
-          navigateTo("hub", false);
-        }
+        // 預設首頁一律是臨打活動 (hub)；我的關注 (activities) 要從下拉選單或 ?page=activities 進入
+        navigateTo("hub", false);
       }
     }
 
@@ -2882,7 +2878,7 @@
         STATE.currentClub = target.page === "history" ? target.club : null;
         navigateTo(target.page);
       } else {
-        navigateTo("activities");
+        navigateTo("hub");
       }
     }
     window.goBackFromDetail = goBackFromDetail;
@@ -3198,7 +3194,7 @@
         // 3. 頁面導航返回
         if (navigator.vibrate) navigator.vibrate(12);
 
-        const defaultHome = STATE.lineUserId ? "activities" : "hub";
+        const defaultHome = "hub";
         if (STATE.currentPage === "live") {
           // 即時對戰 / 報名大廳：返回所屬社團或預設首頁
           if (STATE.currentClub) {
