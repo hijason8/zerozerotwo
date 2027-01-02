@@ -10,7 +10,7 @@ import {
   onValue,
   runTransaction
 } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-database.js";
-import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-96";
+import { escapeHTML, escapeJsAttr, safeSetLocal, safeGetLocalJSON, sha256, extractPlayerNames } from "./utils.js?v=20261212-97";
 import {
   STATE,
   FUNCTIONS_BASE_URL,
@@ -26,7 +26,7 @@ import {
   openLineLoginPromptModal,
   addUserClubToFirebase,
   populateCreateClubSelect
-} from "./globals.js?v=20261212-96";
+} from "./globals.js?v=20261212-97";
 
 const isTransientPlayer = (name) => {
   if (typeof window !== "undefined" && typeof window.isTransientPlayer === "function") {
@@ -223,9 +223,9 @@ const isTransientPlayer = (name) => {
 
       if (isLoggedIn) {
         // 會員視角：第一項「我的活動」（比賽中/已報名、開放接龍、近期完賽合併在同一頁）
-        const isActivitiesSelected = (!STATE.currentClub && STATE.currentPage === 'activities');
+        const isActivitiesSelected = (STATE.currentPage === 'activities');
         html += `<option value="activities" ${isActivitiesSelected ? 'selected' : ''}>${activitiesLabel}</option>`;
-        html += `<option value="hub" ${(!STATE.currentClub && STATE.currentPage === 'hub') ? 'selected' : ''}>${defaultLabel}</option>`;
+        html += `<option value="hub" ${(STATE.currentPage === 'hub') ? 'selected' : ''}>${defaultLabel}</option>`;
 
         const userMyClubs = (Array.isArray(STATE.myClubs) ? STATE.myClubs : [])
           .filter(c => c && c.trim())
@@ -235,7 +235,7 @@ const isTransientPlayer = (name) => {
         // 若當前正處於某社團，但使用者尚未將其加入「我的社團」
         if (STATE.currentClub && !userMyClubs.includes(STATE.currentClub)) {
           const safeCurrent = escapeHTML(STATE.currentClub);
-          html += `<option value="${safeCurrent}" selected>${safeCurrent} (${isZh ? "瀏覽中" : "Visiting"})</option>`;
+          html += `<option value="${safeCurrent}" ${STATE.currentPage === 'history' ? 'selected' : ''}>${safeCurrent} (${isZh ? "瀏覽中" : "Visiting"})</option>`;
         }
 
         // 區塊一：我的社團 (無圖案純文字標籤)
@@ -243,18 +243,18 @@ const isTransientPlayer = (name) => {
           const groupLabel = isZh ? "我的社團" : "My Clubs";
           html += `<optgroup label="${groupLabel}">`;
           myClubsList.forEach(c => {
-            html += `<option value="${escapeHTML(c)}" ${(STATE.currentClub === c && STATE.currentPage !== 'activities') ? 'selected' : ''}>${escapeHTML(c)}</option>`;
+            html += `<option value="${escapeHTML(c)}" ${(STATE.currentClub === c && STATE.currentPage === 'history') ? 'selected' : ''}>${escapeHTML(c)}</option>`;
           });
           html += `</optgroup>`;
         }
       } else {
         // 訪客視角 (未登入 LINE)：下拉選單僅保留「賽事大廳」以及訪客瀏覽中的社團
-        html += `<option value="activities" ${(!STATE.currentClub && STATE.currentPage === 'activities') ? 'selected' : ''}>${activitiesLabel}</option>`;
-        html += `<option value="hub" ${(!STATE.currentClub && STATE.currentPage === 'hub') ? 'selected' : ''}>${defaultLabel}</option>`;
+        html += `<option value="activities" ${(STATE.currentPage === 'activities') ? 'selected' : ''}>${activitiesLabel}</option>`;
+        html += `<option value="hub" ${(STATE.currentPage === 'hub') ? 'selected' : ''}>${defaultLabel}</option>`;
 
         if (STATE.currentClub) {
           const safeCurrent = escapeHTML(STATE.currentClub);
-          html += `<option value="${safeCurrent}" selected>${escapeHTML(STATE.currentClub)} (${isZh ? "訪客瀏覽" : "Visiting"})</option>`;
+          html += `<option value="${safeCurrent}" ${STATE.currentPage === 'history' ? 'selected' : ''}>${escapeHTML(STATE.currentClub)} (${isZh ? "訪客瀏覽" : "Visiting"})</option>`;
         }
       }
 
@@ -313,9 +313,11 @@ const isTransientPlayer = (name) => {
       const toggleBtn = document.getElementById("btn-toggle-my-club") || document.getElementById("btn-remove-my-club");
       const idBtn = document.getElementById("btn-club-identity");
 
-      if (STATE.currentPage === "activities" || STATE.currentPage === "waiting" || (STATE.currentPage === "hub" && !STATE.currentClub)) {
+      if (STATE.currentPage === "activities" || STATE.currentPage === "waiting" || STATE.currentPage === "hub") {
+        // 臨打活動／我的關注不屬於任何社團，不管 STATE.currentClub 是否殘留都要選到對應項目
         if (navSelect) {
           navSelect.value = (STATE.currentPage === "hub") ? "hub" : "activities";
+          if (navSelect.selectedIndex < 0 && navSelect.options.length) navSelect.selectedIndex = 0;
         }
         if (shareBtn) shareBtn.classList.add("hidden");
         if (toggleBtn) toggleBtn.classList.add("hidden");
